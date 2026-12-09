@@ -14,4 +14,4 @@ publicar (`custom.googleapis.com/soren/outbox_lag_seconds`). A mesma medida sai 
 3. **Volume:** com milhares pendentes e o relay saudável, cada rodada drena por 40 s. Rode
    `POST /relay` à mão para acelerar e confira o pool do Supavisor (`db_connections` no dashboard).
 4. Depois de corrigir a causa, mensagens com `attempts >= 10` voltam com `update … set
-   attempts = 0` numa janela combinada. Os consumidores são idempotentes.
+   attempts = 0` numa janela de manutenção. Os consumidores são idempotentes.

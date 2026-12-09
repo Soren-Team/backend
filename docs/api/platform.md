@@ -32,7 +32,7 @@ Token bucket por Organização e Usuário, em memória por instância: `RATE_LIM
 
 ## Telemetria
 
-Com `OTEL_ENABLED=true` (no Cloud Run), traces vão para o Cloud Trace e métricas para o Cloud Monitoring. O span leva `tenant.id`; e-mail e nome nunca.
+Com `OTEL_ENABLED=true`, traces vão para o Cloud Trace e métricas para o Cloud Monitoring. O span leva `tenant.id`; e-mail e nome nunca.
 
 ## Contrato
 

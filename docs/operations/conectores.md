@@ -53,7 +53,7 @@ O conector `fake` aceita falhas injetadas pela config (`fail: {page, kind, times
 
 ## Credenciais
 
-Ficam no Supabase Vault (ADR-0006), com o nome `soren/connector/<id>`, porque o Vault é do projeto inteiro. A tabela guarda só o `secret_id`, que o cliente nem consegue ler. A leitura é só pela `service_role`, sem papel novo no banco compartilhado (ADR-0009), e cada acesso chama `soren.record_audit`, que o ticket #28 vai implementar.
+Ficam no Supabase Vault (ADR-0006), com o nome `soren/connector/<id>`, porque o Vault é do projeto. A tabela guarda só o `secret_id`, que o cliente nem consegue ler. A leitura é só pela `service_role`, sem papel novo no banco, e cada acesso chama `soren.record_audit`, que o ticket #28 vai implementar.
 
 ## Salesforce (`salesforce`, ticket #37)
 

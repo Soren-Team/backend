@@ -104,14 +104,14 @@ ticket. O fim do caminho GCP está registrado na
       `SYSTEM_PACKAGES`); `APP_URL` da API e do `notifier` apontando para a origem do site
       (ADR-0023: o link compartilhável usa `{APP_URL}/app/shared#…`, e os alertas, webhooks e
       chamados, `{APP_URL}/app/incidents/<id>`); o bucket `soren-reports` é criado pela
-      migração no projeto compartilhado.
+      migração no projeto do Soren.
 - [ ] Piloto (#35): habilitar o GitHub Pages (Settings → Pages → GitHub Actions) para a
       documentação da API; criar a Organização piloto, informar `mttr_baseline_minutes`, configurar
       o Conector GCP, importar os 100+ incidentes e dar o treinamento ([roteiro](../pilot/README.md));
       aplicar o SUS e preencher `docs/pilot/report.md` com `scripts/pilot_report.py`.
 - [ ] Observabilidade (#34): preencher `alert_emails` e `oncall_webhook_url` (canal de plantão)
       nas variáveis do Railway; conferir o primeiro trace de ponta a ponta via OTel e a CPU do
-      Supabase no dashboard (Metrics API com a chave de serviço do projeto compartilhado);
+      Supabase no dashboard (Metrics API com a chave de serviço do projeto);
       disparar um alerta de teste por canal. A decisão entre a observabilidade do Railway e um OTel
       externo, e o destino das métricas de plataforma, são a pendência da ADR-0027.
 - [ ] Carga e backup (#33): rodar `make load:*` em staging e preencher a tabela de Resultados de

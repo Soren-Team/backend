@@ -11,7 +11,7 @@ variável passa a ter o valor novo para todo o projeto.
 
 | Segredo | Quem lê | Rotação | Cuidado |
 |---|---|---|---|
-| `SUPABASE_DB_URL` | API e workers | a cada 90 dias, ou já se vazar | a senha do Postgres é do projeto do Soren: troque em janela combinada com o time |
+| `SUPABASE_DB_URL` | API e workers | a cada 90 dias, ou já se vazar | a senha do Postgres é do projeto do Soren: troque e avise o time |
 | `SUPABASE_SERVICE_ROLE_KEY` | workers de ingestão e diagnóstico | se vazar | é do projeto inteiro: a rotação no Supabase afeta os serviços que usam a chave |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | worker de diagnóstico | a cada 90 dias | crie a chave nova no console do provedor antes de revogar a antiga |
 | `SMTP_URL` | API e worker de diagnóstico | com a senha do provedor de e-mail | teste com um convite |

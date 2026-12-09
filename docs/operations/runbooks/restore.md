@@ -44,7 +44,7 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
 3. **Copie o schema `soren`** do projeto restaurado para o de produção:
    ```bash
    pg_dump "$RESTAURADO" --schema=soren --data-only --disable-triggers -Fc -f soren.dump
-   # no projeto de produção, numa janela combinada: esvazie as tabelas do soren e restaure
+   # no projeto de produção: esvazie as tabelas do soren e restaure
    pg_restore -d "$PRODUCAO" --data-only --disable-triggers soren.dump
    ```
    Nunca `supabase db push` nem `drop schema public`: o `public` guarda contas, perfis e Organizações.
