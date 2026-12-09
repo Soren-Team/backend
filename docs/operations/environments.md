@@ -1,7 +1,8 @@
 # Ambientes
 
-Todos os ambientes usam o projeto Supabase próprio do Soren: **`gllbvpxudusuluygmwvp`**
-(`sa-east-1`), no schema `soren`. O banco não é mais compartilhado com o jayv-coder
+O projeto Supabase do Soren **`gllbvpxudusuluygmwvp`** (`sa-east-1`, schema `soren`) é o ambiente
+de **dev/QA** do time. A produção será um projeto Supabase separado, ainda não criado: nenhum
+ambiente aponta para ela hoje. O banco não é mais compartilhado com o jayv-coder
 ([ADR-0028](../adr/0028-banco-proprio-no-projeto-supabase-do-soren.md)).
 
 ## Aplicar migrações

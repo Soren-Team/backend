@@ -29,7 +29,7 @@ Para ver as DLQs: `railway ssh --service rabbitmq` e depois `rabbitmqctl list_qu
 
 ## Antes do primeiro deploy
 
-O Railway usa o projeto próprio do Soren (`gllbvpxudusuluygmwvp`, [environments.md](environments.md)):
+O Railway usa o projeto de dev/QA do Soren (`gllbvpxudusuluygmwvp`, [environments.md](environments.md)):
 
 1. Aplicar as migrações do Soren com `supabase db push` (URL direta, porta 5432). A baseline vem do submódulo `vendor/supabase` (`Soren-Team/supabase`, ADR-0022): rode `git submodule update --init` antes.
 2. Ligar o Custom Access Token Hook (`soren.custom_access_token_hook`), conferindo antes que não há outro hook. Em seguida, testar o login do Soren.
@@ -38,7 +38,7 @@ O Railway usa o projeto próprio do Soren (`gllbvpxudusuluygmwvp`, [environments
 
 ## Criar o projeto
 
-1. Instale o Railway CLI (5.42.1 ou mais novo), entre (`railway login`) e crie o projeto vazio no painel, ligado ao GitHub `Soren-Team/backend`. Na pasta do repositório, `railway link` escolhe o projeto e o ambiente (`production`, `development`…). Todo ambiente sobe a branch `main`.
+1. Instale o Railway CLI (5.42.1 ou mais novo), entre (`railway login`) e crie o projeto vazio no painel, ligado ao GitHub `Soren-Team/backend`. Na pasta do repositório, `railway link` escolhe o projeto e o ambiente. Por ora só há dev/QA: **não crie o ambiente `production`** do Railway, porque a produção ainda não tem projeto Supabase próprio ([environments.md](environments.md)). Todo ambiente sobe a branch `main`.
 2. Em **Project Settings → Shared Variables**, crie as variáveis da tabela abaixo, no mesmo ambiente: cada ambiente tem as suas.
 3. `pnpm install` (instala o SDK do `.railway/`), `railway config plan` para conferir e `railway config apply` para criar os serviços e o volume.
 4. Na `api`, em **Settings → Networking**, gere o domínio público na porta 8080 (ou ligue um domínio próprio). Os workers, o agendador e o RabbitMQ ficam sem domínio.

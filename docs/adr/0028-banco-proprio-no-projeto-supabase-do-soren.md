@@ -16,6 +16,7 @@ O Soren deixa de usar o schema `doctor` no projeto Supabase compartilhado com o 
 
 ## Consequências
 
-- dev, staging e produção do Soren não dividem mais o banco com o jayv-coder; nada do Soren toca
-  dados do JayV.
+- O projeto `gllbvpxudusuluygmwvp` é o ambiente de **dev/QA** do time. A produção será um
+  projeto Supabase separado, ainda não criado. Dev, staging e produção do Soren não dividem mais
+  o banco com o jayv-coder; nada do Soren toca dados do JayV.
 - `soren_read` é o único schema do produto exposto na API de dados do Supabase (sem `soren`).

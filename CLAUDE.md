@@ -10,7 +10,7 @@ SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabas
 - **Tabela nova**: siga `supabase/CONVENTIONS.md`.
 
 ## Invariantes
-- O projeto Supabase é próprio do Soren (`gllbvpxudusuluygmwvp`): tudo do produto fica no schema `soren`, e `public` guarda só o mínimo compartilhado (perfis, Organizações, membros) ([ADR-0028](docs/adr/0028-banco-proprio-no-projeto-supabase-do-soren.md)).
+- O projeto Supabase do Soren (`gllbvpxudusuluygmwvp`) é o ambiente de **dev/QA** do time; a produção será um projeto separado, ainda não criado. Tudo do produto fica no schema `soren`, e `public` guarda só o mínimo compartilhado (perfis, Organizações, membros) ([ADR-0028](docs/adr/0028-banco-proprio-no-projeto-supabase-do-soren.md)).
 - O `tenant_id` vem só do JWT (claim do Custom Access Token Hook) ou da identidade do conector; payload externo nunca o define.
 - Toda tabela de tenant: `tenant_id`, `unique (tenant_id, id)`, FKs compostas, RLS e teste de isolamento.
 - A API acessa dados dentro de `tenant_tx(claims)`, com o RLS valendo; `service_role` fica restrita a jobs de plataforma. O site lê direto pelo schema `soren_read` (ADR-0026); escritas, só pela API.
