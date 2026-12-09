@@ -8,7 +8,7 @@ O vocabulário segue o [GLOSSARY.md](../GLOSSARY.md).
 |---|---|
 | Modelo comercial | SaaS B2B multi-tenant |
 | Dados e identidade | **Supabase** (Postgres, Auth, Storage, Realtime, Vault), região São Paulo |
-| Computação | Google Cloud (`southamerica-east1`): Cloud Run, Pub/Sub |
+| Computação | Railway (US East) + RabbitMQ |
 | Backend | Python 3.12 + FastAPI (API e workers) |
 | Frontend | Next.js (App Router) + TypeScript · kit CSS do mockup ([ADR-0010](adr/0010-kit-css-do-mockup-e-dados-no-servidor.md)) · PWA · **mobile first** |
 | Diagnóstico | Regras + RAG (pgvector) + LLM (Claude por padrão, Vertex Gemini como alternativa) |
@@ -48,10 +48,10 @@ A avaliação inclui casos sem causa identificável, nos quais o sistema precisa
 └───────────────┬───────────────────────────┬────────────┘
                 │ JWT Supabase              │ JWT
         ┌───────▼────────┐          ┌───────▼─────────┐
-        │ FastAPI (Cloud │──outbox─▶│ Pub/Sub         │
-        │ Run) /api/v1   │          └───────┬─────────┘
+        │ FastAPI        │──outbox─▶│ RabbitMQ        │
+        │ Railway /api/v1│          └───────┬─────────┘
         └───────┬────────┘          ┌───────▼─────────────────────────┐
-                │                   │ Workers Cloud Run: ingestion ·  │
+                │                   │ Workers (Railway): ingestion ·  │
                 │                   │ correlation · diagnosis ·       │
                 │                   │ connectors · retention          │
                 │                   └───────┬─────────────────────────┘
@@ -66,17 +66,17 @@ A avaliação inclui casos sem causa identificável, nos quais o sistema precisa
 |---|---|---|
 | Forma | Monólito modular + workers | [0002](adr/0002-monolito-modular-e-workers.md) |
 | Banco, Auth, Storage, Realtime | Supabase | [0001](adr/0001-supabase-como-plataforma-de-dados.md) |
-| Hospedagem da computação | Cloud Run | 0001 |
-| Fila | Pub/Sub + tabela outbox no Postgres | 0001 |
+| Hospedagem da computação | Railway | [0024](adr/0024-railway-com-rabbitmq.md) |
+| Fila | RabbitMQ + tabela outbox no Postgres | [0024](adr/0024-railway-com-rabbitmq.md) |
 | Vetores | pgvector (Supabase) | — |
 | Isolamento | RLS + FKs compostas + tenant vindo do JWT | [0004](adr/0004-isolamento-multi-tenant-rls-e-fks-compostas.md) |
 | Status assíncrono | Supabase Realtime | [0005](adr/0005-realtime-para-status-de-diagnostico.md) |
 | Credenciais de conectores | Supabase Vault | [0006](adr/0006-vault-para-credenciais-de-conectores.md) |
 | IA | Núcleo determinístico + LLM assistivo | [0003](adr/0003-ia-assistiva-sobre-nucleo-deterministico.md), [0007](adr/0007-llm-provider-plugavel.md) |
-| Observabilidade | OpenTelemetry → Cloud Trace/Monitoring | — |
-| Infraestrutura | Terraform (GCP) + Supabase CLI (migrações) | — |
+| Observabilidade | OpenTelemetry; destino a definir (#34) | [0027](adr/0027-fim-do-caminho-gcp.md) |
+| Infraestrutura | Railway (IaC `.railway/railway.ts`) + Supabase CLI (migrações) | [0027](adr/0027-fim-do-caminho-gcp.md) |
 
-Residência de dados: Supabase `sa-east-1` e GCP `southamerica-east1`. Isso não garante, sozinho, residência integral. Backups, telemetria e o provedor de LLM são subprocessadores e precisam constar no contrato e no RIPD.
+Residência de dados: Supabase `sa-east-1`; a computação roda no Railway (US East), e o Vertex AI continua em `southamerica-east1` como subprocessador. Isso não garante, sozinho, residência integral. Backups, telemetria e o provedor de LLM são subprocessadores e precisam constar no contrato e no RIPD.
 
 ## 3. Módulos funcionais
 
@@ -131,7 +131,7 @@ Convenções (ADR-0004):
 | `usage_records` | Consumo por tenant, recurso e período |
 | `plan_limits` | Cotas por plano |
 | `retention_policies` | Retenção por tenant e classe de dado |
-| `outbox_messages` | Mensagens a publicar no Pub/Sub (padrão outbox) |
+| `outbox_messages` | Mensagens a publicar no RabbitMQ (padrão outbox) |
 
 O DDL inicial do PRD v1.0 (`tenants`, `integrations`, `executions`, `incidents`, `diagnoses`, `diagnosis_evidence`) continua válido. As migrações das issues completam o restante.
 
@@ -220,7 +220,7 @@ O backlog detalhado está em [`docs/backlog/`](backlog/).
 
 ## 12. Custos
 
-Os custos se dividem em: Supabase (plano, compute add-on, armazenamento, egress, PITR), Cloud Run, Pub/Sub, LLM (tokens) e rede. Selecionar Evidências antes da inferência, usar cache e impor Cotas por tenant são obrigatórios.
+Os custos se dividem em: Supabase (plano, compute add-on, armazenamento, egress, PITR), Railway, RabbitMQ, LLM (tokens) e rede. Selecionar Evidências antes da inferência, usar cache e impor Cotas por tenant são obrigatórios.
 **Premissa de capacidade:** 100 mil eventos/dia e 1.000 diagnósticos/mês, validada por teste de carga.
 
 ## 13. Checklist de liberação do MVP
