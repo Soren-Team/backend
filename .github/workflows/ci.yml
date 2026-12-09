@@ -27,6 +27,24 @@ jobs:
       - run: pnpm format:check
       - run: pnpm turbo run lint typecheck test
 
+  english:
+    name: English (check-english)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Full history so the diff against the base branch can be read.
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: No new Portuguese outside i18n
+        run: node scripts/check-english.mjs
+        env:
+          # Only the lines this change adds are checked, so the Portuguese that
+          # already exists can be paid down in its own pull requests.
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+
   python:
     name: Python (ruff, mypy, pytest)
     runs-on: ubuntu-latest
