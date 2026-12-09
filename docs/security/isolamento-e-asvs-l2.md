@@ -19,7 +19,7 @@ O tenant nunca vem do payload: a API lê do JWT (`soren.current_tenant_id()`), a
 ## Pendente fora do CI
 
 - **Realtime:** o CI sobe o Supabase sem o serviço de Realtime. A garantia é a do próprio Supabase (`realtime.apply_rls` aplica as políticas com o JWT de quem assina), e a política de `soren.diagnoses` e `soren.incidents` é a mesma que a matriz testa no `select`. Verificar manualmente na janela de configuração: assinar `soren.diagnoses` de B com o token de A não entrega eventos (em `docs/operations/pendencias.md`).
-- **Advisors do Supabase** (security e performance): pedem o projeto real ou uma branch de preview, que o projeto compartilhado com o jayv-coder não usa (ADR-0009). Rodar na janela, antes do piloto.
+- **Advisors do Supabase** (security e performance): pedem o projeto real ou uma branch de preview. Rodar na janela, antes do piloto.
 - **Bucket `reports`:** chega com o relatório (#32); o teste 32 ganha o bucket junto.
 
 ## Checklist ASVS L2

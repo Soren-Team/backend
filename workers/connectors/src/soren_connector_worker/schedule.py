@@ -1,5 +1,4 @@
-"""Agendador: o agendador chama POST /schedule a cada minuto (o pg_cron do projeto é do
-jayv-coder). Cada Conector vencido ganha uma mensagem `connector.sync` na outbox e passa a vencer
+"""Agendador: o agendador chama POST /schedule a cada minuto. Cada Conector vencido ganha uma mensagem `connector.sync` na outbox e passa a vencer
 de novo só depois do intervalo dele: a fila não recebe o mesmo Conector a cada minuto."""
 
 from soren_db import platform_role

@@ -47,7 +47,7 @@ class PostgresSession(IdempotencySession):
         self.connection = connection
 
     async def reserve(self, key: str, request_hash: str) -> Stored | None:
-        # Limpeza preguiçosa e limitada: sem job no pg_cron, que é do jayv-coder (ADR-0009).
+        # Limpeza preguiçosa e limitada: sem job no pg_cron.
         await self.connection.execute(
             text(
                 "delete from soren.idempotency_keys where id in ("

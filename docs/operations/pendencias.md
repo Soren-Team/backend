@@ -1,8 +1,8 @@
 # O que falta configurar no ambiente real
 
 Tudo foi validado na stack local e no CI. A configuração do Railway e do Supabase hospedado
-(`exvsozyemolrjbjetqww`, compartilhado com o jayv-coder) fica para uma sessão no fim, com o
-responsável. Esta lista cresce a cada ticket. O fim do caminho GCP está registrado na
+(`gllbvpxudusuluygmwvp`) fica para uma sessão no fim, com o responsável. Esta lista cresce a cada
+ticket. O fim do caminho GCP está registrado na
 [ADR-0027](../adr/0027-fim-do-caminho-gcp.md).
 
 ## Railway
@@ -91,8 +91,7 @@ responsável. Esta lista cresce a cada ticket. O fim do caminho GCP está regist
 - [ ] `supabase db push` (baseline única). As migrações
       criam o schema `soren`, o bucket `soren-raw-logs` e as políticas dele em `storage.objects`.
 - [ ] Extensão `vector` (pgvector, ticket #23): a migração da Base de conhecimento a cria no
-      schema `extensions`. Instalar extensão no projeto compartilhado exige aprovação na janela;
-      conferir antes se o jayv-coder já a usa. A busca usa `hnsw.iterative_scan` (pgvector ≥ 0.8):
+      schema `extensions`. A busca usa `hnsw.iterative_scan` (pgvector ≥ 0.8):
       conferir a versão (`select extversion from pg_extension where extname = 'vector'`).
 - [ ] Conector Salesforce (#37): criar a Connected App na org do cliente (JWT Bearer com
       certificado, usuário de integração pré-autorizado, escopo `api`/`refresh_token`) e testar
@@ -116,11 +115,10 @@ responsável. Esta lista cresce a cada ticket. O fim do caminho GCP está regist
       disparar um alerta de teste por canal. A decisão entre a observabilidade do Railway e um OTel
       externo, e o destino das métricas de plataforma, são a pendência da ADR-0027.
 - [ ] Carga e backup (#33): rodar `make load:*` em staging e preencher a tabela de Resultados de
-      `capacity.md` (um ticket por meta não atingida); habilitar o PITR no projeto (add-on, decisão
-      com o jayv-coder) e fazer o drill de `runbooks/restore.md`, registrando RTO e RPO; definir
-      com o jayv-coder a fatia de clientes do Supavisor (`supavisor_client_budget`) e o
-      `pool_size`; o backup do Storage no GCS fica como pendência da ADR-0027 (destino fora do GCP
-      a definir).
+      `capacity.md` (um ticket por meta não atingida); habilitar o PITR no projeto (add-on) e fazer
+      o drill de `runbooks/restore.md`, registrando RTO e RPO; definir o orçamento de clientes do
+      Supavisor (`supavisor_client_budget`) e o `pool_size`; o backup do Storage no GCS fica como
+      pendência da ADR-0027 (destino fora do GCP a definir).
 - [ ] Cotas (#31): `SOREN_LLM_PRICES` no worker de diagnóstico (tabela oficial de preços por modelo)
       para o custo estimado; a variável `SMTP_URL` também no worker de diagnóstico (avisos de
       Cota); conferir os limites do plano piloto com o cliente antes de ligar a imposição.
@@ -140,22 +138,20 @@ responsável. Esta lista cresce a cada ticket. O fim do caminho GCP está regist
       sobe sem Realtime). Ver `docs/security/isolamento-e-asvs-l2.md`.
 - [ ] Diagnóstico (#24): a Cota de IA ainda libera tudo (`ai_allowed` no worker de diagnóstico); o
       controle de consumo entra com o #31 (`usage_records`, `usage_llm`).
-- [ ] Schema `coder` (ADR-0022): a migração `20261112100000_coder_schema.sql` foi aplicada em
-      produção pelo deploy de `Soren-Team/supabase` em 13/11/2026 (tabelas do app em `coder`, views
-      em `public`). Conferido só na stack local (testes pgTAP e o upsert do app pela view) e por
-      leitura anônima em produção. Falta conferir com uma conta real no app do jayv-coder e no
-      site: sincronização, chat, uso e Painel.
+- [x] Schema `coder` (ADR-0022): com o projeto próprio (ADR-0028), as tabelas do app do jayv-coder
+      saíram junto com o schema `coder`. O Soren usa os schemas `soren`, `soren_read` e o `public`
+      do próprio projeto. Nada a conferir contra o app do jayv-coder.
 - [ ] SSO (#48): plano Pro no projeto, SAML ligado no Auth, token da Management API na variável
       compartilhada `SUPABASE_ACCESS_TOKEN` e `SUPABASE_PROJECT_REF` (passo a passo em
-      `docs/operations/sso.md`). Afeta o jayv-coder: janela combinada.
+      `docs/operations/sso.md`).
 - [ ] Rodar `python -m soren_knowledge.global_seed` (com `SUPABASE_DB_URL` e `VOYAGE_API_KEY`) depois
       das migrações, para gravar a Base global v1 com embeddings.
 - [ ] Confirmar que nenhum Custom Access Token Hook está ativo e ativar
       `soren.custom_access_token_hook`.
 - [ ] Incluir as URLs do app web nas URLs de redirecionamento do Auth.
 - [ ] Confirmar que o Realtime está ligado no projeto. A migração do ticket #16 só acrescenta
-      `soren.connectors` à publicação `supabase_realtime`, que é do projeto inteiro: conferir
-      antes que a publicação não é `FOR ALL TABLES` e o que o jayv-coder já publica.
+      `soren.connectors` à publicação `supabase_realtime`, que é do projeto: conferir antes que a
+      publicação não é `FOR ALL TABLES`.
 - [ ] Confirmar que o schema `soren` **não** está em "Exposed schemas" da API de dados
       (PostgREST). `anon` executa as funções do token de ingestão (ticket #12), e expor o schema
       deixaria chamá-las sem passar pela validação da API. O worker valida de novo, mas a porta

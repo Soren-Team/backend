@@ -1,6 +1,6 @@
 # SSO: ligar no projeto Supabase
 
-O SSO de uma Organização só fica ativo depois que a plataforma registra o provedor SAML no Supabase Auth do projeto ([ADR-0021](../adr/0021-sso-saml-pelo-supabase-auth.md)). O projeto é compartilhado com o jayv-coder: tudo aqui exige janela combinada.
+O SSO de uma Organização só fica ativo depois que a plataforma registra o provedor SAML no Supabase Auth do projeto ([ADR-0021](../adr/0021-sso-saml-pelo-supabase-auth.md)).
 
 1. Confirmar que o projeto está no plano Pro (o SAML do Supabase Auth exige) e ligar o SAML em Authentication → Providers → SAML 2.0.
 2. Gerar um token pessoal da Management API (Account → Access Tokens) com acesso só a esse projeto e gravá-lo na variável compartilhada `SUPABASE_ACCESS_TOKEN` do Railway. `SUPABASE_PROJECT_REF` é o ref do projeto.

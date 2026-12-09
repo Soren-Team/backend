@@ -5,8 +5,7 @@ Organização.
   marca o domínio como verificado; depois, pede a sincronização do provedor.
 - `sso.sync`: registra (ou atualiza, ou remove) o provedor SAML no Supabase Auth do projeto pela
   Management API, com os domínios verificados e o atributo `groups`. Sem `SUPABASE_ACCESS_TOKEN`
-  e `SUPABASE_PROJECT_REF`, a conexão fica `pending_platform`: o projeto é compartilhado com o
-  jayv-coder (ADR-0009), e a operação decide quando ligar.
+  e `SUPABASE_PROJECT_REF`, a conexão fica `pending_platform`, e a operação decide quando ligar.
 """
 
 import logging

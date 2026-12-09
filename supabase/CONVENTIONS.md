@@ -1,6 +1,6 @@
 # Convenções do banco (Supabase Postgres)
 
-Base: [ADR-0004](../docs/adr/0004-isolamento-multi-tenant-rls-e-fks-compostas.md). O tenant vem **só** do JWT (claim `tenant_id`, emitida pelo Custom Access Token Hook) e toda política passa pelos helpers do schema `soren`. O projeto é compartilhado com o jayv-coder: nada do Soren é criado em `public` ([ADR-0009](../docs/adr/0009-doctor-no-projeto-supabase-do-jayv-coder.md)).
+Base: [ADR-0004](../docs/adr/0004-isolamento-multi-tenant-rls-e-fks-compostas.md). O tenant vem **só** do JWT (claim `tenant_id`, emitida pelo Custom Access Token Hook) e toda política passa pelos helpers do schema `soren`. O projeto é próprio do Soren ([ADR-0028](../docs/adr/0028-banco-proprio-no-projeto-supabase-do-soren.md)): o que é do produto fica no schema `soren`, e `public` guarda só o mínimo compartilhado (perfis, Organizações, membros).
 
 ## Helpers (`soren`, não exposto pelo PostgREST)
 
@@ -54,5 +54,5 @@ using (tenant_id = (select soren.current_tenant_id()))
   - `tests.authenticate_as_anon()`;
   - `tests.clear_authentication()`;
   - `tests.create_tenant(id, slug)`, `tests.add_member(tenant, user, role)` e `tests.create_user(id, email, metadata)`.
-- Testes rodam só na stack local: o único projeto hospedado tem dados reais do jayv-coder.
+- Testes rodam só na stack local e no CI: o projeto hospedado é o do Soren.
 - O inventário `30_conventions.test.sql` reprova tabela nova sem RLS, sem `tenant_id`, sem `unique (tenant_id, id)` ou com FK não composta, e função `security definer` sem `search_path` fixo ou executável por `public`. Exceção nova entra na lista do teste, com o motivo. A matriz `31_isolation_matrix.test.sql` cobre toda tabela com `tenant_id` sozinha: inclua uma linha de B para a tabela nova na fixture.

@@ -1,6 +1,6 @@
 # Recuperação: banco (PITR) e arquivos do Storage
 
-Runbook do ticket #33. Vale para o Soren no projeto Supabase compartilhado com o jayv-coder (ADR-0009): **restaurar o projeto inteiro também volta os dados do jayv-coder**. Por isso, a recuperação do Soren é sempre para um **projeto novo**, de onde se copia o schema `soren`.
+Runbook do ticket #33. Vale para o Soren (ADR-0028): a recuperação é sempre para um **projeto novo**, de onde se copia o schema `soren`.
 
 ## Objetivos
 
@@ -15,7 +15,7 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
 
 ## Pré-requisitos
 
-- PITR habilitado no projeto de produção (add-on pago; decisão conjunta com o jayv-coder).
+- PITR habilitado no projeto de produção (add-on pago).
 - Acesso de Owner ao projeto Supabase e `roles/storage.objectViewer` no bucket de backup.
 - `SUPABASE_DB_URL` de origem e de destino como variáveis de ambiente, nunca coladas em chat ou ticket.
 
@@ -39,7 +39,7 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
 
 ## Recuperação de verdade
 
-1. **Declare o incidente** e congele as escritas do Soren: agendador pausado (relay, Conectores, retenção, backup) e a API sem instâncias. O jayv-coder continua no ar.
+1. **Declare o incidente** e congele as escritas do Soren: agendador pausado (relay, Conectores, retenção, backup) e a API sem instâncias.
 2. Siga os passos 1 a 4 do drill, com `T` logo antes do problema.
 3. **Copie o schema `soren`** do projeto restaurado para o de produção:
    ```bash
@@ -47,7 +47,7 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
    # no projeto de produção, numa janela combinada: esvazie as tabelas do soren e restaure
    pg_restore -d "$PRODUCAO" --data-only --disable-triggers soren.dump
    ```
-   Nunca `supabase db push` nem `drop schema public`: o `public` é do jayv-coder.
+   Nunca `supabase db push` nem `drop schema public`: o `public` guarda contas, perfis e Organizações.
 4. **Arquivos:** copie do espelho para os buckets `soren-*` só o que falta. Versões antigas ficam 7 dias, e o que a LGPD mandou apagar depois de `T` **não volta**: refaça as exclusões do período pela Trilha de auditoria (`subject.erased`, `tenant.deleted`).
 5. Rode `scripts/db_fingerprint.py compare` entre o restaurado e a produção, retome os jobs e a API, e acompanhe a outbox até ela esvaziar.
 

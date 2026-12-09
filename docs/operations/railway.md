@@ -27,12 +27,12 @@ Mensagem de tópico sem fila volta para o relay e conta uma tentativa na outbox.
 
 Para ver as DLQs: `railway ssh --service rabbitmq` e depois `rabbitmqctl list_queues name messages | grep dead`.
 
-## Antes do primeiro deploy (projeto Supabase compartilhado)
+## Antes do primeiro deploy
 
-O Railway usa o projeto `exvsozyemolrjbjetqww`, junto com o jayv-coder ([environments.md](environments.md)). Na janela combinada:
+O Railway usa o projeto próprio do Soren (`gllbvpxudusuluygmwvp`, [environments.md](environments.md)):
 
 1. Aplicar as migrações do Soren com `supabase db push` (URL direta, porta 5432). A baseline vem do submódulo `vendor/supabase` (`Soren-Team/supabase`, ADR-0022): rode `git submodule update --init` antes.
-2. Ligar o Custom Access Token Hook (`soren.custom_access_token_hook`), conferindo antes que não há outro hook. Em seguida, testar o login do jayv-coder.
+2. Ligar o Custom Access Token Hook (`soren.custom_access_token_hook`), conferindo antes que não há outro hook. Em seguida, testar o login do Soren.
 3. O app é o site da Soren (`/app`, ADR-0023): no serviço do site, defina `SOREN_API_URL` com o domínio da `api`.
 4. Rodar a Base global uma vez, desta pasta e com as variáveis do serviço: `railway run --service worker-diagnosis uv run python -m soren_knowledge.global_seed`.
 
@@ -50,11 +50,11 @@ Mudanças no `.railway/railway.ts` só valem depois de `railway config apply`: o
 
 | Variável | Valor | Quem usa |
 |---|---|---|
-| `SUPABASE_URL` | `https://exvsozyemolrjbjetqww.supabase.co` | todos (e vira `SUPABASE_JWT_ISSUER`) |
-| `SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_7PeIEX0yh_svIEeNw3Gwew_lEbMVtMm` (pública) | API |
-| `SUPABASE_DB_URL` | pooler de transações, porta 6543: `postgresql://postgres.exvsozyemolrjbjetqww:<senha>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres` (Dashboard → Connect) | API e workers |
+| `SUPABASE_URL` | `https://gllbvpxudusuluygmwvp.supabase.co` | todos (e vira `SUPABASE_JWT_ISSUER`) |
+| `SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (pública, Dashboard → Settings → API Keys) | API |
+| `SUPABASE_DB_URL` | pooler de transações, porta 6543: `postgresql://postgres.gllbvpxudusuluygmwvp:<senha>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres` (Dashboard → Connect) | API e workers |
 | `SUPABASE_SERVICE_ROLE_KEY` | Dashboard → Settings → API Keys → secret key | workers de ingestão e diagnóstico |
-| `APP_URL` | origem do site (`https://jayv…`), sem barra no fim: os links levam a `/app/…` (ADR-0023) | API e notifier |
+| `APP_URL` | origem do site (`https://soren.dev`), sem barra no fim: os links levam a `/app/…` (ADR-0023) | API e notifier |
 | `SMTP_URL` | `smtp://usuario:senha@host:587` do provedor de e-mail | API e workers |
 | `MAIL_FROM` | remetente (opcional) | API e workers |
 | `HMAC_MASTER_KEY` | gerar: `openssl rand -hex 32`. **Guarde:** trocar invalida as Referências de negócio já gravadas | API e ingestão |
@@ -72,7 +72,7 @@ Marque as chaves e senhas como *sealed*: o valor some do painel e do `railway co
 
 ## Conexões com o banco
 
-Cada serviço que usa o banco guarda 5 conexões com o Supavisor (`DB_POOL_SIZE=5`), renovadas a cada 5 minutos; acima disso, abre extras e as fecha ao terminar. Sem isso, cada transação abriria uma conexão nova até São Paulo, o que custava de 2 a 5 s por página do Soren. São 35 clientes fixos nos 7 serviços (o `scheduler` não usa o banco), dentro da fatia do Soren ([capacity.md](capacity.md)). Papel, claims e trace vão num comando só por transação (`session_settings`).
+Cada serviço que usa o banco guarda 5 conexões com o Supavisor (`DB_POOL_SIZE=5`), renovadas a cada 5 minutos; acima disso, abre extras e as fecha ao terminar. Sem isso, cada transação abriria uma conexão nova até São Paulo, o que custava de 2 a 5 s por página do Soren. São 35 clientes fixos nos 7 serviços (o `scheduler` não usa o banco), dentro do orçamento do Supavisor ([capacity.md](capacity.md)). Papel, claims e trace vão num comando só por transação (`session_settings`).
 
 ## Região
 

@@ -1,7 +1,7 @@
 """Job diário de retenção e exclusão (ticket #29), chamado pelo agendador às 03:00 BRT:
 Logs brutos vencidos (Storage primeiro, depois a linha), a purga de cada Organização pela
 retenção dela, as partições inteiras que ninguém mais precisa e as exclusões totais com a
-carência vencida. O pg_cron do projeto é do jayv-coder (ADR-0009), por isso o job é do worker."""
+carência vencida. O job é do worker, chamado pelo agendador."""
 
 import logging
 from collections import Counter
