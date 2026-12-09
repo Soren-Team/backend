@@ -8,12 +8,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 import pytest
-from aid_connectors.base import ConnectorError, LookupQuery, Secret
-from aid_connectors.odata.connector import ODataConnector, PublicOnlyBackend, shape_ok
+from soren_connectors.base import ConnectorError, LookupQuery, Secret
+from soren_connectors.odata.connector import ODataConnector, PublicOnlyBackend, shape_ok
 
 URL = "https://s4.acme.com.br/sap/opu/odata/sap/API_SALES_ORDER_SRV"
 CONFIG: dict[str, Any] = {"service_url": URL, "version": "v2", "auth": "basic"}
-SECRET = Secret(json.dumps({"username": "AID_READER", "password": "segredo-de-teste"}))
+SECRET = Secret(json.dumps({"username": "SOREN_READER", "password": "segredo-de-teste"}))
 QUERY = LookupQuery(
     "A_SalesOrder", "PurchaseOrderByCustomer", "801XX0001", "OverallSDProcessStatus", "SalesOrder"
 )

@@ -8,8 +8,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -37,10 +37,10 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
             " (:a, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :ea),"
             " (:n, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :en)",
             "insert into public.organizations (id, name, slug) values (:t, 'Regras', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :a, 'member'), (:t, :n, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :a, 'admin'), (:t, :n, 'analyst')",
         ):
             await connection.execute(
@@ -57,7 +57,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     yield ids
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.tenants where id = :t"), {"t": ids["tenant"]}
+            text("delete from soren.tenants where id = :t"), {"t": ids["tenant"]}
         )
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": ids["tenant"]}
@@ -83,7 +83,7 @@ def claims(user: str, tenant: str, role: str, aal: str = "aal2") -> Claims:
 async def test_gestor_configura_os_padroes_e_todo_papel_le(
     engine: AsyncEngine, org: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     app = create_app()

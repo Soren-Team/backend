@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from aid_diagnosis_worker.retention import KNOWLEDGE, RAW_LOGS, SupabaseStorage, run_retention
+from soren_diagnosis_worker.retention import KNOWLEDGE, RAW_LOGS, SupabaseStorage, run_retention
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -73,7 +73,7 @@ async def test_log_bruto_vencido_sai_do_storage_e_do_banco(
         path = f"{tenant['tenant']}/api/{ident}.json"
         await run(
             engine,
-            "insert into doctor.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
+            "insert into soren.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
             " source, created_at, expires_at) values (:i, :t, :p, repeat('a', 64), 10, 'api',"
             " :created, now() + interval '30 days')",
             i=ident,
@@ -90,7 +90,7 @@ async def test_log_bruto_vencido_sai_do_storage_e_do_banco(
             (
                 await connection.execute(
                     text(
-                        "select id::text from doctor.raw_log_objects"
+                        "select id::text from soren.raw_log_objects"
                         " where tenant_id = cast(:t as uuid)"
                     ),
                     {"t": tenant["tenant"]},
@@ -99,7 +99,7 @@ async def test_log_bruto_vencido_sai_do_storage_e_do_banco(
         )
         purge = await connection.scalar(
             text(
-                "select after from doctor.audit_logs where tenant_id = cast(:t as uuid)"
+                "select after from soren.audit_logs where tenant_id = cast(:t as uuid)"
                 " and action = 'retention.purge'"
             ),
             {"t": tenant["tenant"]},
@@ -123,13 +123,13 @@ async def test_exclusao_total_vencida_nao_deixa_nada(
     )
     await run(
         engine,
-        "insert into doctor.tenants (id, deletion_requested_at, deletion_scheduled_for)"
+        "insert into soren.tenants (id, deletion_requested_at, deletion_scheduled_for)"
         " values (:t, now() - interval '8 days', now() - interval '1 day')",
         t=gone,
     )
     await run(
         engine,
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:i, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
         i=str(uuid4()),
         t=gone,
@@ -141,11 +141,11 @@ async def test_exclusao_total_vencida_nao_deixa_nada(
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "insert into doctor.connectors (id, tenant_id, integration_id, provider, name,"
+                "insert into soren.connectors (id, tenant_id, integration_id, provider, name,"
                 " secret_id) select :c, :t, id, 'gcp', 'Logging', vault.create_secret('{}', :n)"
-                " from doctor.integrations where tenant_id = cast(:t as uuid)"
+                " from soren.integrations where tenant_id = cast(:t as uuid)"
             ),
-            {"c": connector, "t": gone, "n": f"doctor/connector/{connector}"},
+            {"c": connector, "t": gone, "n": f"soren/connector/{connector}"},
         )
     try:
         result = await run_retention(engine, storage)
@@ -165,16 +165,15 @@ async def test_exclusao_total_vencida_nao_deixa_nada(
         async with engine.begin() as connection:
             receipt = await connection.scalar(
                 text(
-                    "select removed from doctor.deletion_receipts"
-                    " where tenant_id = cast(:t as uuid)"
+                    "select removed from soren.deletion_receipts where tenant_id = cast(:t as uuid)"
                 ),
                 {"t": gone},
             )
         assert receipt["storage_objects"] == 2
         assert receipt["vault_secrets"] == 1
     finally:
-        await run(engine, "delete from doctor.deletion_receipts where tenant_id = :t", t=gone)
-        await run(engine, "delete from doctor.tenants where id = :t", t=gone)
+        await run(engine, "delete from soren.deletion_receipts where tenant_id = :t", t=gone)
+        await run(engine, "delete from soren.tenants where id = :t", t=gone)
         await run(engine, "delete from public.organizations where id = :t", t=gone)
 
 
@@ -184,14 +183,14 @@ async def test_retencao_de_logs_brutos_acima_de_30_dias_vale(
 ) -> None:
     await run(
         engine,
-        "insert into doctor.retention_policies (tenant_id, data_class, days)"
+        "insert into soren.retention_policies (tenant_id, data_class, days)"
         " values (:t, 'raw_logs', 90)",
         t=tenant["tenant"],
     )
     ident = str(uuid4())
     await run(
         engine,
-        "insert into doctor.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
+        "insert into soren.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
         " source, created_at) values (:i, :t, :p, repeat('a', 64), 10, 'api', :created)",
         i=ident,
         t=tenant["tenant"],
@@ -200,13 +199,13 @@ async def test_retencao_de_logs_brutos_acima_de_30_dias_vale(
     )
     async with engine.begin() as connection:
         expires = await connection.scalar(
-            text("select expires_at from doctor.raw_log_objects where id = cast(:i as uuid)"),
+            text("select expires_at from soren.raw_log_objects where id = cast(:i as uuid)"),
             {"i": ident},
         )
     # Vence pela política (90 dias), não pelo padrão de 30: o de 40 dias fica.
     assert expires > datetime.now(UTC) + timedelta(days=49)
     await run(
-        engine, "delete from doctor.retention_policies where tenant_id = :t", t=tenant["tenant"]
+        engine, "delete from soren.retention_policies where tenant_id = :t", t=tenant["tenant"]
     )
 
 
@@ -214,7 +213,7 @@ async def test_retencao_de_logs_brutos_acima_de_30_dias_vale(
 async def test_armazenamento_medido_por_organizacao(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_diagnosis_worker.retention import measure_storage
+    from soren_diagnosis_worker.retention import measure_storage
 
     storage = RecordingStorage()
     path = f"{tenant['tenant']}/api/{uuid4()}.json"
@@ -224,7 +223,7 @@ async def test_armazenamento_medido_por_organizacao(
         async with engine.begin() as connection:
             used = await connection.scalar(
                 text(
-                    "select quantity from doctor.usage_records where tenant_id = cast(:t as uuid)"
+                    "select quantity from soren.usage_records where tenant_id = cast(:t as uuid)"
                     " and resource = 'storage_bytes'"
                 ),
                 {"t": tenant["tenant"]},

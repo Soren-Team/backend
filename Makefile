@@ -7,7 +7,7 @@ dev-setup: ## instala dependências TS e Python e os hooks de pre-commit
 	uv sync --all-packages
 	uvx pre-commit install
 
-dev: ## sobe os pacotes TS em modo dev (o app é o site da JayV, ADR-0023)
+dev: ## sobe os pacotes TS em modo dev (o app é o site da Soren, ADR-0023)
 	pnpm turbo run dev
 
 lint:
@@ -32,13 +32,13 @@ format:
 check: lint typecheck test ## o mesmo que o CI roda
 
 eval: ## avaliação do motor em rules_only, com relatório em tests/evaluation/reports (ticket #30)
-	uv run python -m aid_evaluation run --modes rules_only
+	uv run python -m soren_evaluation run --modes rules_only
 
 eval-hybrid: ## avaliação também no híbrido, com o provedor real e o juiz (precisa das chaves)
-	uv run python -m aid_evaluation run --modes rules_only hybrid --provider $${EVAL_PROVIDER:-anthropic} --judge
+	uv run python -m soren_evaluation run --modes rules_only hybrid --provider $${EVAL_PROVIDER:-anthropic} --judge
 
 eval-gate: ## gate de regressão: rules_only não cai mais de 2 p.p. contra a linha de base
-	uv run python -m aid_evaluation gate
+	uv run python -m soren_evaluation gate
 
 load\:ingestion: ## carga de ingestão (k6, #33): 3,5 Eventos/s e pico de 200/s; RUN_ID, INGESTION_TOKEN, INTEGRATION_ID, API_URL
 	k6 run --summary-export=ingestion-summary.json tests/load/ingestion.js
@@ -62,10 +62,10 @@ db\:reset: ## recria o banco local com migrações e seed (ticket #2)
 	supabase db reset
 
 db\:types: ## regenera os tipos TS do schema
-	supabase gen types typescript --local --schema doctor > packages/contracts/src/database.types.ts
+	supabase gen types typescript --local --schema soren > packages/contracts/src/database.types.ts
 
 db\:test: ## testes pgTAP
 	supabase test db
 
 db\:lint: ## plpgsql_check só nos schemas mantidos aqui (extensões como pg_partman ficam de fora)
-	supabase db lint --schema doctor --fail-on warning
+	supabase db lint --schema soren --fail-on warning

@@ -8,9 +8,9 @@ como pendência até a decisão entre a observabilidade do Railway e um OTel ext
 ## Traces de ponta a ponta
 
 ```text
-cliente ─traceparent─▶ API (span HTTP) ─doctor.traceparent─▶ outbox (coluna traceparent)
+cliente ─traceparent─▶ API (span HTTP) ─soren.traceparent─▶ outbox (coluna traceparent)
   ─▶ relay (atributo traceparent na mensagem) ─▶ worker (span "consume <tópico>")
-  ─▶ ingestão (span "doctor.events insert")
+  ─▶ ingestão (span "soren.events insert")
 ```
 
 - A API (`tenant_tx`, `anonymous_tx`) e os workers (`platform_role`, `tenant_role`) põem o
@@ -18,7 +18,7 @@ cliente ─traceparent─▶ API (span HTTP) ─doctor.traceparent─▶ outbox 
   cada mensagem, inclusive nas que as funções do banco criam.
 - O relay publica o valor como atributo da mensagem, e o runtime dos workers abre o span da
   mensagem como filho dele. O teste `workers/runtime/tests/test_trace_end_to_end.py` comprova o
-  critério de aceite: um Evento injetado na API chega à gravação em `doctor.events` num único
+  critério de aceite: um Evento injetado na API chega à gravação em `soren.events` num único
   trace.
 - Exportação via OTel com `OTEL_ENABLED=true` (o exportador atual é o Cloud Trace; a troca para
   um backend externo é a ADR-0027). O worker envia os spans ao fim de cada mensagem, porque fora
@@ -26,7 +26,7 @@ cliente ─traceparent─▶ API (span HTTP) ─doctor.traceparent─▶ outbox 
 
 ## Logs
 
-JSON na saída padrão (`aid_observability.logs`), que o Railway coleta, com `severity`,
+JSON na saída padrão (`soren_observability.logs`), que o Railway coleta, com `severity`,
 `request_id`, `tenant_id`, `topic`, `message_id`, `worker` e a ligação ao trace
 (`logging.googleapis.com/trace`, com o `GCP_PROJECT_ID`). Só esses campos entram, nunca payload,
 e-mail ou Referência. O traceback perde os `[parameters: …]` do SQLAlchemy e o `DETAIL` do
@@ -37,12 +37,12 @@ Postgres, que trazem valores. O erro 500 da API e a falha de um worker ficam reg
 
 | Métrica | De onde |
 |---|---|
-| lag e pendentes da outbox, travadas | `doctor.platform_health()` → `custom.googleapis.com/aid/*`, a cada minuto (worker de diagnóstico) |
+| lag e pendentes da outbox, travadas | `soren.platform_health()` → `custom.googleapis.com/soren/*`, a cada minuto (worker de diagnóstico) |
 | lag e lotes da ingestão, Conectores em `failing`, Sincronizações p95 | idem |
 | Diagnósticos na fila, p95 da última hora, falha e tokens do LLM | idem |
 | conexões no Postgres | idem (`pg_stat_activity`) |
 | CPU e disco do Supabase | Metrics API do Supabase (`/customer/v1/privileged/metrics`), pela chave de serviço |
-| DLQ e mensagem mais antiga sem ack | RabbitMQ (filas `aid.dead.*`) |
+| DLQ e mensagem mais antiga sem ack | RabbitMQ (filas `soren.dead.*`) |
 | taxa de erro e latência da API | métricas do serviço no Railway |
 
 O envio ao Cloud Monitoring (`MonitoringWriter`) é a pendência da ADR-0027: enquanto não houver
@@ -67,7 +67,7 @@ Todos vão para o e-mail do plantão (`alert_emails`) e, se configurado, para o 
 | Medidas sem chegar | 10 min sem ponto, ou Metrics API fora | [metricas-ausentes](runbooks/metricas-ausentes.md) |
 
 Os limites das medidas da plataforma ficam num arquivo só,
-`packages/observability/src/aid_observability/limits.json`: o `/admin/health` avalia com os
+`packages/observability/src/soren_observability/limits.json`: o `/admin/health` avalia com os
 mesmos números.
 
 ## Status interno

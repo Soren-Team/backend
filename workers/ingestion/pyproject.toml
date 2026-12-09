@@ -1,23 +1,23 @@
 [project]
-name = "aid-ingestion"
+name = "soren-ingestion"
 version = "0.0.0"
 description = "Worker de ingestão: Log bruto → Sanitização → Contrato de evento v1 → events"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-observability",
-    "aid-db",
-    "aid-contracts",
-    "aid-security",
+    "soren-observability",
+    "soren-db",
+    "soren-contracts",
+    "soren-security",
     "asyncpg>=0.30",
     "httpx>=0.28",
     "sqlalchemy[asyncio]>=2.0",
 ]
 
 [tool.uv.sources]
-aid-observability = { workspace = true }
-aid-db = { workspace = true }
-aid-contracts = { workspace = true }
-aid-security = { workspace = true }
+soren-observability = { workspace = true }
+soren-db = { workspace = true }
+soren-contracts = { workspace = true }
+soren-security = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

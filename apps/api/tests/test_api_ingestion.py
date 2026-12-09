@@ -3,23 +3,23 @@ import json
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.ingestion.repo import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.ingestion.repo import (
     IngestionRepository,
     TokenIdentity,
     get_ingestion_repository,
     invalid_token,
 )
-from aid_api.ingestion.schemas import IngestionToken
-from aid_api.main import create_app
-from fastapi.testclient import TestClient
+from soren_api.ingestion.schemas import IngestionToken
+from soren_api.main import create_app
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 INTEGRATION_ID = "00000000-0000-4000-8000-0000000001a1"
 CREDENTIAL_ID = "00000000-0000-4000-8000-0000000000f1"
-TOKEN = "aid_ing_" + "A" * 43
+TOKEN = "soren_ing_" + "A" * 43
 
 
 def event(**overrides: Any) -> dict[str, Any]:
@@ -110,7 +110,7 @@ def test_tenant_id_no_payload_recusa_o_lote_inteiro() -> None:
     assert response.json()["code"] == "tenant_id_not_allowed"
 
 
-@pytest.mark.parametrize("token", [None, "eyJhbGciOi.jwt.de.usuario", "aid_ing_revogado"])
+@pytest.mark.parametrize("token", [None, "eyJhbGciOi.jwt.de.usuario", "soren_ing_revogado"])
 def test_token_ausente_invalido_ou_revogado_responde_401(token: str | None) -> None:
     repository = FakeRepository(invalid_token())
     response = post_events(repository, {"events": [event()]}, token=token)
@@ -154,7 +154,7 @@ def test_criar_token_devolve_o_valor_uma_vez_e_guarda_so_o_hash() -> None:
     )
     assert response.status_code == 201
     token = response.json()["token"]
-    assert token.startswith("aid_ing_")
+    assert token.startswith("soren_ing_")
     assert repository.created is not None
     _name, _integration, token_hash, prefix = repository.created
     assert token_hash == hashlib.sha256(token.encode()).hexdigest()

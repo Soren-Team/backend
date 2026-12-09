@@ -1,9 +1,9 @@
-# aid-security
+# soren-security
 
 Sanitização de segredos e dados pessoais e HMAC de Referências de negócio (ticket #13, PRD §8). Roda antes da persistência analítica e de qualquer envio ao LLM.
 
 ```python
-from aid_security import Rules, Sanitizer, derive_tenant_key
+from soren_security import Rules, Sanitizer, derive_tenant_key
 
 key = derive_tenant_key(master_key, tenant_id)  # HKDF-SHA256 da chave mestre (Secret Manager)
 sanitizer = Sanitizer(

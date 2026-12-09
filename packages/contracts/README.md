@@ -1,11 +1,11 @@
-# Contratos (`@aid/contracts` · `aid-contracts`)
+# Contratos (`@soren/contracts` · `soren-contracts`)
 
 Fonte única dos formatos trocados entre fontes, API, workers e web. Hoje: o **Contrato de evento v1** ([`schemas/event.v1.json`](schemas/event.v1.json)), formato canônico de todo Evento normalizado.
 
 | Artefato | Origem |
 |---|---|
 | `schemas/event.v1.json` | **editado à mão** (JSON Schema 2020-12) |
-| `python/aid_contracts/event_v1.py`, `python/aid_contracts/schemas/` | gerado (`datamodel-codegen`) |
+| `python/soren_contracts/event_v1.py`, `python/soren_contracts/schemas/` | gerado (`datamodel-codegen`) |
 | `src/generated/event.v1.ts` | gerado (`json-schema-to-typescript`) |
 
 Depois de editar um schema, rode `make contracts`. O CI regenera e falha se o resultado divergir do commitado.
@@ -13,13 +13,13 @@ Depois de editar um schema, rode `make contracts`. O CI regenera e falha se o re
 ## Uso
 
 ```python
-from aid_contracts import EventValidationError, validate_event
+from soren_contracts import EventValidationError, validate_event
 
 event = validate_event(payload)  # EventV1 tipado, ou EventValidationError(.errors)
 ```
 
 ```ts
-import { validateEvent } from "@aid/contracts";
+import { validateEvent } from "@soren/contracts";
 
 const result = validateEvent(payload); // { ok: true, event } | { ok: false, errors }
 ```

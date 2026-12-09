@@ -9,9 +9,9 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
 from fastapi import FastAPI
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -41,10 +41,10 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
             " (:o, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :eo),"
             " (:a, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :ea)",
             "insert into public.organizations (id, name, slug) values (:t, 'SSO', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :o, 'owner'), (:t, :a, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :o, 'owner'), (:t, :a, 'admin')",
         ):
             await connection.execute(
@@ -61,7 +61,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     yield ids
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.tenants where id = :t"), {"t": ids["tenant"]}
+            text("delete from soren.tenants where id = :t"), {"t": ids["tenant"]}
         )
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": ids["tenant"]}
@@ -80,7 +80,7 @@ def claims(user: str, tenant: str | None, role: str | None, **extra: object) -> 
 
 @pytest_asyncio.fixture
 async def app(engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     return create_app()
@@ -100,15 +100,14 @@ async def activate(engine: AsyncEngine, tenant: str) -> str:
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "select doctor.mark_sso_domain(d.id) from doctor.sso_domains d"
-                " where d.tenant_id = :t"
+                "select soren.mark_sso_domain(d.id) from soren.sso_domains d where d.tenant_id = :t"
             ),
             {"t": tenant},
         )
         await connection.execute(
             text(
-                "select doctor.set_sso_provider(c.id, cast(:p as uuid), 'active', null)"
-                " from doctor.sso_connections c where c.tenant_id = :t"
+                "select soren.set_sso_provider(c.id, cast(:p as uuid), 'active', null)"
+                " from soren.sso_connections c where c.tenant_id = :t"
             ),
             {"t": tenant, "p": provider},
         )
@@ -153,8 +152,8 @@ async def test_owner_configura_dominio_grupos_e_token_scim(
         added = await client.post("/api/v1/sso/domains", json={"domain": domain.upper()})
         assert added.status_code == 201, added.text
         assert added.json()["domain"] == domain
-        assert added.json()["txt_name"] == f"_aid-sso.{domain}"
-        assert added.json()["txt_value"].startswith("aid-sso=")
+        assert added.json()["txt_name"] == f"_soren-sso.{domain}"
+        assert added.json()["txt_value"].startswith("soren-sso=")
         again = await client.post("/api/v1/sso/domains", json={"domain": domain})
         assert (again.status_code, again.json()["code"]) == (409, "domain_taken")
 
@@ -166,7 +165,7 @@ async def test_owner_configura_dominio_grupos_e_token_scim(
             topics = (
                 await connection.scalars(
                     text(
-                        "select topic from doctor.outbox_messages where tenant_id = :t"
+                        "select topic from soren.outbox_messages where tenant_id = :t"
                         " order by created_at"
                     ),
                     {"t": tenant},
@@ -179,9 +178,10 @@ async def test_owner_configura_dominio_grupos_e_token_scim(
         assert required.json()["connection"]["require_sso"] is True
 
         groups = await client.put(
-            "/api/v1/sso/groups", json={"groups": {"AID-Analistas": "analyst", "AID-TI": "admin"}}
+            "/api/v1/sso/groups",
+            json={"groups": {"SOREN-Analistas": "analyst", "SOREN-TI": "admin"}},
         )
-        assert groups.json()["groups"] == {"AID-Analistas": "analyst", "AID-TI": "admin"}
+        assert groups.json()["groups"] == {"SOREN-Analistas": "analyst", "SOREN-TI": "admin"}
         owner_group = await client.put("/api/v1/sso/groups", json={"groups": {"x": "owner"}})
         assert owner_group.status_code == 422
 
@@ -271,7 +271,7 @@ async def test_login_pelo_idp_cria_o_vinculo_pelo_grupo_mais_alto(
         assert (no_group.status_code, no_group.json()["code"]) == (403, "sso_no_group")
         async with engine.begin() as connection:
             left = await connection.scalar(
-                text("select count(*) from doctor.memberships where user_id = :i"), {"i": newcomer}
+                text("select count(*) from soren.memberships where user_id = :i"), {"i": newcomer}
             )
         assert left == 0
 
@@ -334,7 +334,7 @@ async def test_scim_provisiona_e_desativar_tira_o_acesso_na_hora(
         async with engine.begin() as connection:
             member = await connection.scalar(
                 text(
-                    "select count(*) from doctor.memberships where tenant_id = :t and user_id = :u"
+                    "select count(*) from soren.memberships where tenant_id = :t and user_id = :u"
                 ),
                 {"t": tenant, "u": org["admin"]},
             )

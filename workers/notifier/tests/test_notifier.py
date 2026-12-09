@@ -11,13 +11,13 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_alerts import Message
-from aid_alerts.signing import verify
-from aid_notifier import servicenow
-from aid_notifier.channels import DeliveryError, PushTarget, Senders
-from aid_notifier.jira import create_ticket, maintain, post_comment, sync
-from aid_notifier.notify import evaluate, scan
-from aid_notifier.webhooks import deliver
+from soren_alerts import Message
+from soren_alerts.signing import verify
+from soren_notifier import servicenow
+from soren_notifier.channels import DeliveryError, PushTarget, Senders
+from soren_notifier.jira import create_ticket, maintain, post_comment, sync
+from soren_notifier.notify import evaluate, scan
+from soren_notifier.webhooks import deliver
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -97,7 +97,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         t=ids["tenant"],
         s=f"acme-{ids['tenant'][:8]}",
     )
-    await run(engine, "insert into doctor.tenants (id) values (:t)", t=ids["tenant"])
+    await run(engine, "insert into soren.tenants (id) values (:t)", t=ids["tenant"])
     await run(
         engine,
         "insert into public.organization_members (org_id, user_id, role)"
@@ -108,7 +108,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     )
     await run(
         engine,
-        "insert into doctor.memberships (tenant_id, user_id, role)"
+        "insert into soren.memberships (tenant_id, user_id, role)"
         " values (:t, :a, 'admin'), (:t, :n, 'analyst')",
         t=ids["tenant"],
         a=ids["admin"],
@@ -116,7 +116,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     )
     await run(
         engine,
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:i, :t, 'Pedidos SF → SAP', 'salesforce', 'sap', 'prd')",
         i=ids["integration"],
         t=ids["tenant"],
@@ -140,20 +140,20 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         "outbox_messages",
         "integrations",
     ):
-        await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
+        await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
     await run(
         engine,
-        "delete from vault.secrets where id in (select secret_id from doctor.notification_channels"
+        "delete from vault.secrets where id in (select secret_id from soren.notification_channels"
         " where tenant_id = :t)",
         t=ids["tenant"],
     )
     await run(
-        engine, "delete from doctor.notification_channels where tenant_id = :t", t=ids["tenant"]
+        engine, "delete from soren.notification_channels where tenant_id = :t", t=ids["tenant"]
     )
-    await run(engine, "delete from doctor.memberships where tenant_id = :t", t=ids["tenant"])
+    await run(engine, "delete from soren.memberships where tenant_id = :t", t=ids["tenant"])
     await run(engine, "delete from public.organization_members where org_id = :t", t=ids["tenant"])
-    await run(engine, "delete from doctor.incident_counters where tenant_id = :t", t=ids["tenant"])
-    await run(engine, "delete from doctor.tenants where id = :t", t=ids["tenant"])
+    await run(engine, "delete from soren.incident_counters where tenant_id = :t", t=ids["tenant"])
+    await run(engine, "delete from soren.tenants where id = :t", t=ids["tenant"])
     await run(engine, "delete from public.organizations where id = :t", t=ids["tenant"])
     await run(
         engine,
@@ -167,10 +167,10 @@ async def channel(engine: AsyncEngine, org: dict[str, str], kind: str, **extra: 
     secret = extra.get("webhook")
     await run(
         engine,
-        "insert into doctor.notification_channels (id, tenant_id, type, name, config, secret_id)"
+        "insert into soren.notification_channels (id, tenant_id, type, name, config, secret_id)"
         " values (cast(:c as uuid), :t, :k, :n, cast(:cfg as jsonb),"
         " case when cast(:w as text) is null then null"
-        " else vault.create_secret(cast(:w as text), 'doctor/channel/' || cast(:c as text)) end)",
+        " else vault.create_secret(cast(:w as text), 'soren/channel/' || cast(:c as text)) end)",
         c=channel_id,
         t=org["tenant"],
         k=kind,
@@ -191,7 +191,7 @@ async def rule(
     rule_id = str(uuid4())
     await run(
         engine,
-        "insert into doctor.alert_rules (id, tenant_id, name, conditions, channels, quiet_hours)"
+        "insert into soren.alert_rules (id, tenant_id, name, conditions, channels, quiet_hours)"
         " values (:r, :t, :n, cast(:c as jsonb), cast(:ch as jsonb), cast(:q as jsonb))",
         r=rule_id,
         t=org["tenant"],
@@ -207,7 +207,7 @@ async def incident(engine: AsyncEngine, org: dict[str, str], severity: str) -> s
     incident_id = str(uuid4())
     await run(
         engine,
-        "insert into doctor.incidents (id, tenant_id, integration_id, title, category, severity,"
+        "insert into soren.incidents (id, tenant_id, integration_id, title, category, severity,"
         " rule_code, rule_version, first_seen_at, last_seen_at) values (:i, :t, :g,"
         " 'Timeout na criação de pedidos', 'TIMEOUT', :s, 'INT-003', '2026.10.1', now(), now())",
         i=incident_id,
@@ -221,7 +221,7 @@ async def incident(engine: AsyncEngine, org: dict[str, str], severity: str) -> s
 async def subscribe(engine: AsyncEngine, org: dict[str, str], user: str, endpoint: str) -> None:
     await run(
         engine,
-        "insert into doctor.push_subscriptions (tenant_id, user_id, endpoint, p256dh, auth)"
+        "insert into soren.push_subscriptions (tenant_id, user_id, endpoint, p256dh, auth)"
         " values (:t, :u, :e, repeat('p', 87), repeat('a', 22))",
         t=org["tenant"],
         u=user,
@@ -257,11 +257,11 @@ async def test_37_execucoes_no_mesmo_incidente_critico_geram_1_push(
         "https://fcm.googleapis.com/fcm/send/celular"
     ]
     _, message = fake.pushes[0]
-    assert message.url.endswith(f"/doctor/incidents/{found}")
+    assert message.url.endswith(f"/app/incidents/{found}")
     assert "Timeout na criação de pedidos" in message.body
     statuses = await rows(
         engine,
-        "select status, count(*) as n from doctor.notification_deliveries"
+        "select status, count(*) as n from soren.notification_deliveries"
         " where tenant_id = cast(:t as uuid) group by status order by status",
         t=org["tenant"],
     )
@@ -283,7 +283,7 @@ async def test_silencio_segura_o_que_nao_e_critico_e_15_min_depois_notifica_de_n
     assert await evaluate(engine, payload, fake.senders(), NOON) == 0
     await run(
         engine,
-        "update doctor.notification_deliveries set created_at = now() - interval '16 minutes'"
+        "update soren.notification_deliveries set created_at = now() - interval '16 minutes'"
         " where tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
@@ -302,7 +302,7 @@ async def test_falha_no_canal_fica_no_historico_e_nao_bloqueia_a_proxima(
     assert await evaluate(engine, payload, fake.senders(), NOON) == 0
     [delivery] = await rows(
         engine,
-        "select status, error from doctor.notification_deliveries"
+        "select status, error from soren.notification_deliveries"
         " where tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
@@ -318,7 +318,7 @@ async def test_conector_em_failing_avisa_por_email_os_gestores(
     connector = str(uuid4())
     await run(
         engine,
-        "insert into doctor.connectors (id, tenant_id, integration_id, provider, name, status)"
+        "insert into soren.connectors (id, tenant_id, integration_id, provider, name, status)"
         " values (:c, :t, :i, 'gcp', 'Cloud Logging', 'failing')",
         c=connector,
         t=org["tenant"],
@@ -349,7 +349,7 @@ async def test_assinatura_que_expirou_e_apagada(engine: AsyncEngine, org: dict[s
     )
     left = await rows(
         engine,
-        "select 1 from doctor.push_subscriptions where tenant_id = cast(:t as uuid)",
+        "select 1 from soren.push_subscriptions where tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
     assert left == []
@@ -371,7 +371,7 @@ async def test_taxa_de_erro_acima_do_limite_na_varredura(
     for n in range(20):
         await run(
             engine,
-            "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+            "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
             " last_event_at) values (:x, :t, :i, :s, :at, :at)",
             x=str(uuid4()),
             t=org["tenant"],
@@ -415,7 +415,7 @@ async def test_incidente_que_vira_critico_notifica_de_novo(
     fake = Fake()
     payload = {"source": "incident.updated", "incident_id": found}
     assert await evaluate(engine, payload, fake.senders(), NOON) == 1
-    await run(engine, "update doctor.incidents set severity = 'critical' where id = :i", i=found)
+    await run(engine, "update soren.incidents set severity = 'critical' where id = :i", i=found)
     assert await evaluate(engine, payload, fake.senders(), NOON) == 1
     assert [m.title.split(" #")[0] for _, _, m in fake.webhooks] == [
         "Incidente atualizado alta",
@@ -440,7 +440,7 @@ async def test_canal_que_quebra_nao_impede_os_outros_e_espera_antes_de_tentar_de
     assert await evaluate(engine, payload, fake.senders(), NOON) == 0
     statuses = await rows(
         engine,
-        "select status, count(*) as n from doctor.notification_deliveries"
+        "select status, count(*) as n from soren.notification_deliveries"
         " where tenant_id = cast(:t as uuid) group by status order by status",
         t=org["tenant"],
     )
@@ -465,7 +465,7 @@ async def test_falha_inesperada_no_canal_vira_failed_e_nao_some(
     assert await evaluate(engine, payload, senders, NOON) == 0
     [delivery] = await rows(
         engine,
-        "select status from doctor.notification_deliveries where tenant_id = cast(:t as uuid)",
+        "select status from soren.notification_deliveries where tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
     assert delivery["status"] == "failed"
@@ -478,9 +478,9 @@ async def webhook(engine: AsyncEngine, org: dict[str, str], events: list[str]) -
     webhook_id = str(uuid4())
     await run(
         engine,
-        "insert into doctor.webhooks (id, tenant_id, name, url, events, secret_id) values"
-        " (cast(:w as uuid), :t, :n, 'https://itsm.acme.com.br/aid', cast(:e as text[]),"
-        " vault.create_secret(:s, 'doctor/webhook/' || cast(:w as text)))",
+        "insert into soren.webhooks (id, tenant_id, name, url, events, secret_id) values"
+        " (cast(:w as uuid), :t, :n, 'https://itsm.acme.com.br/soren', cast(:e as text[]),"
+        " vault.create_secret(:s, 'soren/webhook/' || cast(:w as text)))",
         w=webhook_id,
         t=org["tenant"],
         n=f"ITSM {webhook_id[:6]}",
@@ -508,7 +508,7 @@ async def deliveries(engine: AsyncEngine, org: dict[str, str]) -> list[Any]:
         engine,
         "select id::text, status, attempts, response_status, error, body,"
         " next_attempt_at > now() + interval '50 seconds' as later"
-        " from doctor.webhook_deliveries where tenant_id = cast(:t as uuid) order by created_at",
+        " from soren.webhook_deliveries where tenant_id = cast(:t as uuid) order by created_at",
         t=org["tenant"],
     )
 
@@ -524,12 +524,12 @@ async def test_incidente_aberto_chega_assinado_e_sem_eventos_brutos(
     status = await deliver(engine, pending["id"], Fake().senders(), receiver.transport())
     assert status == "succeeded"
     [request] = receiver.requests
-    assert verify(SECRET, request.headers["x-aid-signature"], request.content)
-    assert request.headers["x-aid-event"] == "incident.opened"
+    assert verify(SECRET, request.headers["x-soren-signature"], request.content)
+    assert request.headers["x-soren-event"] == "incident.opened"
     body = json.loads(request.content)
     assert body["version"] == "webhook.v1"
     assert body["data"]["incident"]["id"] == found
-    assert body["data"]["incident"]["url"].endswith(f"/doctor/incidents/{found}")
+    assert body["data"]["incident"]["url"].endswith(f"/app/incidents/{found}")
     assert "events" not in json.dumps(body)
     [done] = await deliveries(engine, org)
     assert (done["status"], done["response_status"]) == ("succeeded", 200)
@@ -553,7 +553,7 @@ async def test_falha_tenta_de_novo_depois_e_reenviar_usa_o_mesmo_corpo(
     assert await deliver(engine, pending["id"], Fake().senders(), receiver.transport()) == "skipped"
     await run(
         engine,
-        "update doctor.webhook_deliveries set created_at = now() - interval '25 hours',"
+        "update soren.webhook_deliveries set created_at = now() - interval '25 hours',"
         " next_attempt_at = now() where id = cast(:d as uuid)",
         d=pending["id"],
     )
@@ -563,14 +563,14 @@ async def test_falha_tenta_de_novo_depois_e_reenviar_usa_o_mesmo_corpo(
     original = (await deliveries(engine, org))[0]
     await run(
         engine,
-        "insert into doctor.webhook_deliveries (tenant_id, webhook_id, event, subject, body,"
+        "insert into soren.webhook_deliveries (tenant_id, webhook_id, event, subject, body,"
         " resent_from) select tenant_id, webhook_id, event, subject, body, id"
-        " from doctor.webhook_deliveries where id = cast(:d as uuid)",
+        " from soren.webhook_deliveries where id = cast(:d as uuid)",
         d=original["id"],
     )
     resent = await rows(
         engine,
-        "select id::text from doctor.webhook_deliveries where resent_from = cast(:d as uuid)",
+        "select id::text from soren.webhook_deliveries where resent_from = cast(:d as uuid)",
         d=original["id"],
     )
     ok = Receiver()
@@ -584,7 +584,7 @@ async def test_50_falhas_seguidas_desligam_e_avisam_os_admins(
 ) -> None:
     hook = await webhook(engine, org, ["incident.opened"])
     await run(
-        engine, "update doctor.webhooks set failure_count = 49 where id = cast(:w as uuid)", w=hook
+        engine, "update soren.webhooks set failure_count = 49 where id = cast(:w as uuid)", w=hook
     )
     await incident(engine, org, "high")
     [pending] = await deliveries(engine, org)
@@ -595,7 +595,7 @@ async def test_50_falhas_seguidas_desligam_e_avisam_os_admins(
     )
     [state] = await rows(
         engine,
-        "select enabled, failure_count, disabled_reason from doctor.webhooks"
+        "select enabled, failure_count, disabled_reason from soren.webhooks"
         " where id = cast(:w as uuid)",
         w=hook,
     )
@@ -618,7 +618,7 @@ async def test_corpo_e_o_retrato_da_hora_do_evento(
     found = await incident(engine, org, "high")
     await run(
         engine,
-        "update doctor.incidents set status = 'resolved', resolved_at = now(),"
+        "update soren.incidents set status = 'resolved', resolved_at = now(),"
         " resolution_note = 'ajustado' where id = :i",
         i=found,
     )
@@ -646,7 +646,7 @@ async def test_resposta_com_nul_e_gigante_nao_trava_a_entrega(
     assert status == "succeeded"
     [done] = await rows(
         engine,
-        "select status, char_length(response_excerpt) as size from doctor.webhook_deliveries"
+        "select status, char_length(response_excerpt) as size from soren.webhook_deliveries"
         " where id = cast(:d as uuid)",
         d=pending["id"],
     )
@@ -662,7 +662,7 @@ async def test_segredo_sumido_conta_como_falha_e_nao_fica_preso(
     await incident(engine, org, "high")
     await run(
         engine,
-        "delete from vault.secrets where id = (select secret_id from doctor.webhooks"
+        "delete from vault.secrets where id = (select secret_id from soren.webhooks"
         " where id = cast(:w as uuid))",
         w=hook,
     )
@@ -748,10 +748,10 @@ async def jira_connection(
     }
     await run(
         engine,
-        "insert into doctor.itsm_connections (id, tenant_id, status, sites, cloud_id, site_url,"
+        "insert into soren.itsm_connections (id, tenant_id, status, sites, cloud_id, site_url,"
         " project_key, issue_type, secret_id) values (cast(:c as uuid), :t, 'active',"
         " '[{\"id\": \"cloud-1\"}]', 'cloud-1', 'https://acme.atlassian.net', 'SUST',"
-        " 'Incidente', vault.create_secret(:s, 'doctor/itsm/' || cast(:c as text)))",
+        " 'Incidente', vault.create_secret(:s, 'soren/itsm/' || cast(:c as text)))",
         c=connection,
         t=org["tenant"],
         s=json.dumps(tokens),
@@ -763,7 +763,7 @@ async def ticket_rows(engine: AsyncEngine, org: dict[str, str]) -> list[Any]:
     return await rows(
         engine,
         "select id::text, status, external_key, url, external_status, error"
-        " from doctor.incident_tickets where tenant_id = cast(:t as uuid)",
+        " from soren.incident_tickets where tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
 
@@ -782,7 +782,7 @@ async def test_incidente_critico_com_regra_automatica_abre_o_chamado_uma_vez(
         await evaluate(engine, {"source": source, "incident_id": found}, fake.senders(), NOON)
     await run(
         engine,
-        "select doctor.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
+        "select soren.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
         t=org["tenant"],
         i=found,
     )
@@ -790,7 +790,7 @@ async def test_incidente_critico_com_regra_automatica_abre_o_chamado_uma_vez(
     assert ticket["status"] == "creating"
     requested = await rows(
         engine,
-        "select count(*) as n from doctor.outbox_messages where topic = 'itsm.ticket'"
+        "select count(*) as n from soren.outbox_messages where topic = 'itsm.ticket'"
         " and tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
@@ -803,10 +803,10 @@ async def test_incidente_critico_com_regra_automatica_abre_o_chamado_uma_vez(
     assert (fields["project"], fields["priority"], fields["labels"]) == (
         {"key": "SUST"},
         {"name": "Highest"},
-        ["integration-ai-doctor", f"aid-{ticket['id']}"],
+        ["soren", f"soren-{ticket['id']}"],
     )
     text_body = json.dumps(fields["description"], ensure_ascii=False)
-    assert f"/doctor/incidents/{found}" in text_body
+    assert f"/app/incidents/{found}" in text_body
     assert "Diagnóstico ainda não publicado." in text_body
     [done] = await ticket_rows(engine, org)
     assert (done["status"], done["external_key"], done["url"]) == (
@@ -825,7 +825,7 @@ async def test_corpo_leva_causa_com_confianca_heuristica_e_recomendacoes(
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key, status, stage, classification, probable_cause, confidence)"
         " values (cast(:d as uuid), :t, :i, 1, 'rules_only', 'rules_only', :k, 'running',"
         " 'verification', 'UPSTREAM_TIMEOUT', 'O SAP não respondeu a tempo.', 0.68)",
@@ -836,20 +836,20 @@ async def test_corpo_leva_causa_com_confianca_heuristica_e_recomendacoes(
     )
     await run(
         engine,
-        "insert into doctor.diagnosis_recommendations (tenant_id, diagnosis_id, rank, text, kind)"
+        "insert into soren.diagnosis_recommendations (tenant_id, diagnosis_id, rank, text, kind)"
         " values (:t, cast(:d as uuid), 1, 'Confirme no SAP se o pedido existe.', 'verify')",
         t=org["tenant"],
         d=diagnosis,
     )
     await run(
         engine,
-        "update doctor.diagnoses set status = 'published', stage = 'done', published_at = now()"
+        "update soren.diagnoses set status = 'published', stage = 'done', published_at = now()"
         " where id = cast(:d as uuid)",
         d=diagnosis,
     )
     await run(
         engine,
-        "select doctor.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
+        "select soren.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
         t=org["tenant"],
         i=found,
     )
@@ -870,7 +870,7 @@ async def test_resolvido_no_jira_e_comentario_com_prefixo_voltam_uma_vez(
     found = await incident(engine, org, "high")
     await run(
         engine,
-        "insert into doctor.incident_tickets (tenant_id, incident_id, status, external_key)"
+        "insert into soren.incident_tickets (tenant_id, incident_id, status, external_key)"
         " values (:t, :i, 'open', 'SUST-881')",
         t=org["tenant"],
         i=found,
@@ -887,7 +887,7 @@ async def test_resolvido_no_jira_e_comentario_com_prefixo_voltam_uma_vez(
                     {
                         "type": "paragraph",
                         "content": [
-                            {"type": "text", "text": "#doctor reprocessado com o lote corrigido"}
+                            {"type": "text", "text": "#soren reprocessado com o lote corrigido"}
                         ],
                     }
                 ],
@@ -913,7 +913,7 @@ async def test_resolvido_no_jira_e_comentario_com_prefixo_voltam_uma_vez(
     assert (ticket["status"], ticket["external_status"]) == ("done", "Resolvido")
     comments = await rows(
         engine,
-        "select body_md, external_author from doctor.incident_comments"
+        "select body_md, external_author from soren.incident_comments"
         " where incident_id = cast(:i as uuid)",
         i=found,
     )
@@ -924,7 +924,7 @@ async def test_resolvido_no_jira_e_comentario_com_prefixo_voltam_uma_vez(
         }
     ]
     # O Incidente não é resolvido sozinho: a tela sugere, e uma pessoa confirma.
-    [state] = await rows(engine, "select status from doctor.incidents where id = :i", i=found)
+    [state] = await rows(engine, "select status from soren.incidents where id = :i", i=found)
     assert state["status"] == "open"
 
 
@@ -936,7 +936,7 @@ async def test_token_vencido_renova_e_recusado_pede_nova_conexao(
     found = await incident(engine, org, "high")
     await run(
         engine,
-        "insert into doctor.incident_tickets (tenant_id, incident_id, status, external_key)"
+        "insert into soren.incident_tickets (tenant_id, incident_id, status, external_key)"
         " values (:t, :i, 'open', 'SUST-881')",
         t=org["tenant"],
         i=found,
@@ -947,15 +947,15 @@ async def test_token_vencido_renova_e_recusado_pede_nova_conexao(
     assert jira.webhooks[0]["url"].endswith("/api/v1/itsm/jira/hooks/tok")
     stored = await rows(
         engine,
-        "select doctor.get_itsm_tokens(cast(:c as uuid)) as t, jira_webhook_id"
-        " from doctor.itsm_connections where id = cast(:c as uuid)",
+        "select soren.get_itsm_tokens(cast(:c as uuid)) as t, jira_webhook_id"
+        " from soren.itsm_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert json.loads(stored[0]["t"])["refresh_token"] == "girado"  # noqa: S105 - token falso
     assert stored[0]["jira_webhook_id"] == 7
     await run(
         engine,
-        "select doctor.put_itsm_tokens(cast(:c as uuid), :t)",
+        "select soren.put_itsm_tokens(cast(:c as uuid), :t)",
         c=connection,
         t=json.dumps({"access_token": "x", "refresh_token": "y", "expires_at": 0}),
     )
@@ -963,7 +963,7 @@ async def test_token_vencido_renova_e_recusado_pede_nova_conexao(
     await sync(engine, {"connection_id": connection}, jira.transport())
     [state] = await rows(
         engine,
-        "select status from doctor.itsm_connections where id = cast(:c as uuid)",
+        "select status from soren.itsm_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert state["status"] == "needs_reauth"
@@ -977,14 +977,14 @@ async def test_comentario_com_jira_vai_para_o_chamado(
     found = await incident(engine, org, "high")
     await run(
         engine,
-        "insert into doctor.incident_tickets (tenant_id, incident_id, status, external_key)"
+        "insert into soren.incident_tickets (tenant_id, incident_id, status, external_key)"
         " values (:t, :i, 'open', 'SUST-881')",
         t=org["tenant"],
         i=found,
     )
     await run(
         engine,
-        "insert into doctor.incident_comments (tenant_id, incident_id, author_id, body_md)"
+        "insert into soren.incident_comments (tenant_id, incident_id, author_id, body_md)"
         " values (:t, :i, :u, '#jira Timeout ajustado para 60 s no gateway.')",
         t=org["tenant"],
         i=found,
@@ -992,7 +992,7 @@ async def test_comentario_com_jira_vai_para_o_chamado(
     )
     [queued] = await rows(
         engine,
-        "select payload from doctor.outbox_messages where topic = 'itsm.comment'"
+        "select payload from soren.outbox_messages where topic = 'itsm.comment'"
         " and tenant_id = cast(:t as uuid)",
         t=org["tenant"],
     )
@@ -1006,7 +1006,7 @@ async def test_comentario_com_jira_vai_para_o_chamado(
 async def open_ticket(engine: AsyncEngine, org: dict[str, str], incident_id: str, key: str) -> None:
     await run(
         engine,
-        "insert into doctor.incident_tickets (tenant_id, incident_id, status, external_key)"
+        "insert into soren.incident_tickets (tenant_id, incident_id, status, external_key)"
         " values (:t, :i, 'open', :k)",
         t=org["tenant"],
         i=incident_id,
@@ -1019,7 +1019,7 @@ async def creating_ticket(engine: AsyncEngine, org: dict[str, str]) -> str:
     found = await incident(engine, org, "high")
     await run(
         engine,
-        "select doctor.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
+        "select soren.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null)",
         t=org["tenant"],
         i=found,
     )
@@ -1037,13 +1037,13 @@ async def test_entrega_repetida_nao_duplica_a_issue(
     jira = FakeJira()
     await run(
         engine,
-        "update doctor.incident_tickets set claimed_at = now() where id = cast(:t as uuid)",
+        "update soren.incident_tickets set claimed_at = now() where id = cast(:t as uuid)",
         t=ticket,
     )
     assert await create_ticket(engine, ticket, jira.transport()) == "skipped"
     await run(
         engine,
-        "update doctor.incident_tickets set claimed_at = now() - interval '6 minutes'"
+        "update soren.incident_tickets set claimed_at = now() - interval '6 minutes'"
         " where id = cast(:t as uuid)",
         t=ticket,
     )
@@ -1067,7 +1067,7 @@ async def test_falha_inesperada_nao_prende_o_chamado_e_a_varredura_retoma(
     # Preso em "criando" (o worker caiu): a varredura cria depois de 5 min.
     await run(
         engine,
-        "update doctor.incident_tickets set status = 'creating', claimed_at = now()"
+        "update soren.incident_tickets set status = 'creating', claimed_at = now()"
         " - interval '6 minutes' where id = cast(:t as uuid)",
         t=ticket,
     )
@@ -1075,7 +1075,7 @@ async def test_falha_inesperada_nao_prende_o_chamado_e_a_varredura_retoma(
     await maintain(engine, jira.transport())
     [row] = await ticket_rows(engine, org)
     assert row["status"] == "open"
-    assert f"aid-{ticket}" in jira.created[0]["fields"]["labels"]
+    assert f"soren-{ticket}" in jira.created[0]["fields"]["labels"]
 
 
 @pytest.mark.asyncio
@@ -1089,7 +1089,7 @@ async def test_registro_com_autorizacao_recusada_mantem_o_pedido_de_nova_conexao
     await sync(engine, {"connection_id": connection, "register": True}, jira.transport())
     [state] = await rows(
         engine,
-        "select status from doctor.itsm_connections where id = cast(:c as uuid)",
+        "select status from soren.itsm_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert state["status"] == "needs_reauth"
@@ -1103,7 +1103,7 @@ async def test_novo_registro_tira_o_webhook_antigo_e_guarda_o_erro_do_jira(
     connection = await jira_connection(engine, org)
     await run(
         engine,
-        "update doctor.itsm_connections set jira_webhook_id = 3 where id = cast(:c as uuid)",
+        "update soren.itsm_connections set jira_webhook_id = 3 where id = cast(:c as uuid)",
         c=connection,
     )
     jira = FakeJira()
@@ -1111,7 +1111,7 @@ async def test_novo_registro_tira_o_webhook_antigo_e_guarda_o_erro_do_jira(
     await sync(engine, {"connection_id": connection, "register": True}, jira.transport())
     [state] = await rows(
         engine,
-        "select status, last_error from doctor.itsm_connections where id = cast(:c as uuid)",
+        "select status, last_error from soren.itsm_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert jira.deleted == [3]
@@ -1180,11 +1180,11 @@ async def servicenow_connection(engine: AsyncEngine, org: dict[str, str]) -> str
     connection = str(uuid4())
     await run(
         engine,
-        "insert into doctor.itsm_connections (id, tenant_id, provider, status, instance_url,"
+        "insert into soren.itsm_connections (id, tenant_id, provider, status, instance_url,"
         " client_id, assignment_groups, default_group, secret_id) values (cast(:c as uuid), :t,"
         " 'servicenow', 'active', 'https://acme.service-now.com', 'app',"
         ' \'{"sap": "SAP Basis", "salesforce": "CRM"}\', \'Service Desk\','
-        " vault.create_secret('{\"client_secret\": \"s3\"}', 'doctor/sn/' || cast(:c as text)))",
+        " vault.create_secret('{\"client_secret\": \"s3\"}', 'soren/sn/' || cast(:c as text)))",
         c=connection,
         t=org["tenant"],
     )
@@ -1197,7 +1197,7 @@ async def servicenow_ticket(engine: AsyncEngine, org: dict[str, str], system: st
         diagnosis = str(uuid4())
         await run(
             engine,
-            "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
+            "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
             " mode, processing_key, status, stage, classification, probable_cause, confidence,"
             " responsible_system) values (cast(:d as uuid), :t, :i, 1, 'rules_only',"
             " 'rules_only', :k, 'running', 'verification', 'UPSTREAM_TIMEOUT',"
@@ -1210,19 +1210,19 @@ async def servicenow_ticket(engine: AsyncEngine, org: dict[str, str], system: st
         )
         await run(
             engine,
-            "update doctor.diagnoses set status = 'published', stage = 'done',"
+            "update soren.diagnoses set status = 'published', stage = 'done',"
             " published_at = now() where id = cast(:d as uuid)",
             d=diagnosis,
         )
     await run(
         engine,
-        "select doctor.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null, 'servicenow')",
+        "select soren.queue_ticket(cast(:t as uuid), cast(:i as uuid), null, null, 'servicenow')",
         t=org["tenant"],
         i=found,
     )
     [ticket] = await rows(
         engine,
-        "select id::text from doctor.incident_tickets where incident_id = cast(:i as uuid)",
+        "select id::text from soren.incident_tickets where incident_id = cast(:i as uuid)",
         i=found,
     )
     return str(ticket["id"])
@@ -1247,10 +1247,10 @@ async def test_sistema_responsavel_sap_vai_para_o_grupo_mapeado_para_sap(
     assert created["correlation_id"] == ticket
     assert "Confiança heurística: 0,68" in created["work_notes"]
     assert "Sistema responsável: SAP" in created["work_notes"]
-    assert "/doctor/incidents/" in created["work_notes"]
+    assert "/app/incidents/" in created["work_notes"]
     [row] = await rows(
         engine,
-        "select status, external_key, assignment_group, url from doctor.incident_tickets"
+        "select status, external_key, assignment_group, url from soren.incident_tickets"
         " where id = cast(:t as uuid)",
         t=ticket,
     )
@@ -1263,7 +1263,7 @@ async def test_sistema_responsavel_sap_vai_para_o_grupo_mapeado_para_sap(
 
 
 async def create_ticket_any(engine: AsyncEngine, ticket: str, instance: FakeServiceNow) -> str:
-    from aid_notifier.itsm import create_ticket as dispatch
+    from soren_notifier.itsm import create_ticket as dispatch
 
     return await dispatch(engine, ticket, instance.transport())
 
@@ -1293,7 +1293,7 @@ async def test_incident_ja_criado_e_adotado_pelo_correlation_id(
     assert instance.created == []
     [row] = await rows(
         engine,
-        "select external_key from doctor.incident_tickets where id = cast(:t as uuid)",
+        "select external_key from soren.incident_tickets where id = cast(:t as uuid)",
         t=ticket,
     )
     assert row["external_key"] == "INC0010009"
@@ -1308,14 +1308,14 @@ async def test_resolvido_no_servicenow_volta_como_done(
     instance = FakeServiceNow()
     await create_ticket_any(engine, ticket, instance)
     instance.state = {"value": "6", "display_value": "Resolved"}
-    from aid_notifier.itsm import sync as dispatch
+    from soren_notifier.itsm import sync as dispatch
 
     await dispatch(
         engine, {"connection_id": connection, "issue_key": "INC0010001"}, instance.transport()
     )
     [row] = await rows(
         engine,
-        "select status, external_status from doctor.incident_tickets where id = cast(:t as uuid)",
+        "select status, external_status from soren.incident_tickets where id = cast(:t as uuid)",
         t=ticket,
     )
     assert (row["status"], row["external_status"]) == ("done", "Resolved")
@@ -1334,7 +1334,7 @@ async def test_credenciais_recusadas_pedem_nova_configuracao(
     )
     [state] = await rows(
         engine,
-        "select status, last_error from doctor.itsm_connections where id = cast(:c as uuid)",
+        "select status, last_error from soren.itsm_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert state["status"] == "needs_reauth"
@@ -1354,7 +1354,7 @@ async def test_regra_com_canal_servicenow_abre_o_incident(
     )
     [ticket] = await rows(
         engine,
-        "select provider, status from doctor.incident_tickets where incident_id = cast(:i as uuid)",
+        "select provider, status from soren.incident_tickets where incident_id = cast(:i as uuid)",
         i=found,
     )
     assert (ticket["provider"], ticket["status"]) == ("servicenow", "creating")
@@ -1370,7 +1370,7 @@ async def test_grupo_que_nao_existe_falha_o_chamado_com_o_motivo(
     del instance.groups["SAP Basis"]
     assert await create_ticket_any(engine, ticket, instance) == "failed"
     [row] = await rows(
-        engine, "select error from doctor.incident_tickets where id = cast(:t as uuid)", t=ticket
+        engine, "select error from soren.incident_tickets where id = cast(:t as uuid)", t=ticket
     )
     assert "SAP Basis" in row["error"]
     assert instance.created == []
@@ -1386,7 +1386,7 @@ async def test_leitura_que_falha_vai_para_o_fim_da_fila(
     await create_ticket_any(engine, ticket, instance)
     await run(
         engine,
-        "update doctor.incident_tickets set last_synced_at = now() - interval '1 day'"
+        "update soren.incident_tickets set last_synced_at = now() - interval '1 day'"
         " where id = cast(:t as uuid)",
         t=ticket,
     )
@@ -1395,7 +1395,7 @@ async def test_leitura_que_falha_vai_para_o_fim_da_fila(
     [row] = await rows(
         engine,
         "select status, last_synced_at > now() - interval '1 minute' as touched"
-        " from doctor.incident_tickets where id = cast(:t as uuid)",
+        " from soren.incident_tickets where id = cast(:t as uuid)",
         t=ticket,
     )
     assert (row["status"], row["touched"]) == ("open", True)
@@ -1409,14 +1409,14 @@ async def sso_setup(engine: AsyncEngine, org: dict[str, str]) -> tuple[str, str,
     name = f"acme{uuid4().hex[:8]}.com.br"
     await run(
         engine,
-        "insert into doctor.sso_connections (id, tenant_id, metadata_url) values"
+        "insert into soren.sso_connections (id, tenant_id, metadata_url) values"
         " (cast(:c as uuid), :t, 'https://idp.acme.test/metadata')",
         c=connection,
         t=org["tenant"],
     )
     await run(
         engine,
-        "insert into doctor.sso_domains (id, tenant_id, domain, token) values"
+        "insert into soren.sso_domains (id, tenant_id, domain, token) values"
         " (cast(:d as uuid), :t, :n, 'tok123')",
         d=domain,
         t=org["tenant"],
@@ -1429,18 +1429,18 @@ async def sso_setup(engine: AsyncEngine, org: dict[str, str]) -> tuple[str, str,
 async def test_dominio_verificado_pelo_txt_e_provedor_registrado(
     engine: AsyncEngine, org: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_notifier.sso import sync as sso_sync
-    from aid_notifier.sso import verify_domain
+    from soren_notifier.sso import sync as sso_sync
+    from soren_notifier.sso import verify_domain
 
     connection, domain, name = await sso_setup(engine, org)
     records = ["v=spf1 -all"]
 
     def dns(request: httpx.Request) -> httpx.Response:
-        assert request.url.params["name"] == f"_aid-sso.{name}"
+        assert request.url.params["name"] == f"_soren-sso.{name}"
         return httpx.Response(200, json={"Answer": [{"data": f'"{r}"'} for r in records]})
 
     assert not await verify_domain(engine, {"domain_id": domain}, httpx.MockTransport(dns))
-    records.append("aid-sso=tok123")
+    records.append("soren-sso=tok123")
     assert await verify_domain(engine, {"domain_id": domain}, httpx.MockTransport(dns))
 
     # Sem o token da Management API, a conexão espera a operação.
@@ -1464,7 +1464,7 @@ async def test_dominio_verificado_pelo_txt_e_provedor_registrado(
     assert sent[0]["body"]["attribute_mapping"]["keys"]["groups"]["array"] is True
     [row] = await rows(
         engine,
-        "select status, provider_id::text from doctor.sso_connections where id = cast(:c as uuid)",
+        "select status, provider_id::text from soren.sso_connections where id = cast(:c as uuid)",
         c=connection,
     )
     assert (row["status"], row["provider_id"]) == ("active", "00000000-0000-4000-8000-00000000c599")
@@ -1474,11 +1474,11 @@ async def test_dominio_verificado_pelo_txt_e_provedor_registrado(
 async def test_dns_fora_do_ar_ou_txt_removido_nao_desfaz_o_dominio_verificado(
     engine: AsyncEngine, org: dict[str, str]
 ) -> None:
-    from aid_notifier.sso import DnsUnavailableError, verify_domain
+    from soren_notifier.sso import DnsUnavailableError, verify_domain
 
     _, domain, _ = await sso_setup(engine, org)
     answers: list[httpx.Response] = [
-        httpx.Response(200, json={"Answer": [{"data": '"aid-sso=tok123"'}]}),
+        httpx.Response(200, json={"Answer": [{"data": '"soren-sso=tok123"'}]}),
         httpx.Response(503),
         httpx.Response(200, json={"Status": 3}),
     ]
@@ -1495,7 +1495,7 @@ async def test_dns_fora_do_ar_ou_txt_removido_nao_desfaz_o_dominio_verificado(
     assert not await verify_domain(engine, {"domain_id": domain}, transport)
     [row] = await rows(
         engine,
-        "select verified_at is not null as verified from doctor.sso_domains"
+        "select verified_at is not null as verified from soren.sso_domains"
         " where id = cast(:d as uuid)",
         d=domain,
     )
@@ -1506,12 +1506,12 @@ async def test_dns_fora_do_ar_ou_txt_removido_nao_desfaz_o_dominio_verificado(
 async def test_provedor_saml_nao_fica_orfao_nem_duplicado(
     engine: AsyncEngine, org: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_notifier.sso import sync as sso_sync
+    from soren_notifier.sso import sync as sso_sync
 
     connection, domain, name = await sso_setup(engine, org)
     await run(
         engine,
-        "update doctor.sso_domains set verified_at = now() where id = cast(:d as uuid)",
+        "update soren.sso_domains set verified_at = now() where id = cast(:d as uuid)",
         d=domain,
     )
     monkeypatch.setenv("SUPABASE_ACCESS_TOKEN", "sbp_teste")
@@ -1551,7 +1551,7 @@ async def test_provedor_saml_nao_fica_orfao_nem_duplicado(
     # O Owner desliga o SSO enquanto a plataforma registra: o provedor recém-criado sai.
     await run(
         engine,
-        "update doctor.sso_connections set provider_id = null, status = 'pending_platform'"
+        "update soren.sso_connections set provider_id = null, status = 'pending_platform'"
         " where id = cast(:c as uuid)",
         c=connection,
     )
@@ -1564,7 +1564,7 @@ async def test_provedor_saml_nao_fica_orfao_nem_duplicado(
         if request.method == "POST":
             await run(
                 engine,
-                "delete from doctor.sso_connections where id = cast(:c as uuid)",
+                "delete from soren.sso_connections where id = cast(:c as uuid)",
                 c=connection,
             )
             return httpx.Response(201, json={"id": created})

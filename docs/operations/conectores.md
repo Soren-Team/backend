@@ -7,10 +7,10 @@ agendador (1/min) → worker-connectors POST /schedule
   Conectores ativos ou em falha com next_run_at vencido → outbox connector.sync (e next_run_at += intervalo)
 relay → RabbitMQ connector.sync → worker-connectors
   claim: trava o Conector; Sincronização em curso há menos de 10 min → "busy"; mais antiga → "interrompida"
-  credencial: doctor.get_connector_secret (Vault, só service_role, registrado na auditoria)
-  runtime (aid_connectors.runtime.run_sync): coleta lote a lote, com timeout por lote e retry com backoff exponencial e jitter
+  credencial: soren.get_connector_secret (Vault, só service_role, registrado na auditoria)
+  runtime (soren_connectors.runtime.run_sync): coleta lote a lote, com timeout por lote e retry com backoff exponencial e jitter
   cada lote: ingestion_batches + outbox ingestion.raw + Checkpoint do Conector, numa transação
-  → worker de ingestão (ticket #12): sanitiza, valida, deduplica por event_id e grava doctor.events
+  → worker de ingestão (ticket #12): sanitiza, valida, deduplica por event_id e grava soren.events
 ```
 
 Se o worker cair no meio, a próxima Sincronização retoma do último Checkpoint gravado. O que a fonte mandar de novo, a deduplicação da ingestão descarta.
@@ -20,7 +20,7 @@ Se o worker cair no meio, a próxima Sincronização retoma do último Checkpoin
 | Situação | Conector | Próxima tentativa |
 |---|---|---|
 | Sucesso | `active`, zera as falhas | depois de `sync_interval_seconds` (padrão 5 min) |
-| Erro de autenticação | `paused` até uma ação humana: trocar a credencial (`doctor.put_connector_secret`) reativa na hora | nenhuma |
+| Erro de autenticação | `paused` até uma ação humana: trocar a credencial (`soren.put_connector_secret`) reativa na hora | nenhuma |
 | Prazo da Sincronização (8 min) com lotes a coletar | mantém, com o Checkpoint gravado | em 1 min, do Checkpoint |
 | Erro inesperado (bug, banco, credencial ausente) | conta como falha | como as falhas acima |
 | 1ª e 2ª falha seguida | `active` | em 1 min |
@@ -32,7 +32,7 @@ Dentro de uma Sincronização, timeout, 429 e erro temporário são repetidos at
 
 ## Escrever um Conector
 
-1. Implemente `aid_connectors.base.Connector`:
+1. Implemente `soren_connectors.base.Connector`:
    - `provider` e `rate_limit`;
    - `validate_config`;
    - `test_connection`;
@@ -40,20 +40,20 @@ Dentro de uma Sincronização, timeout, 429 e erro temporário são repetidos at
 
    Erros do provedor sobem como `ConnectorError(kind, mensagem)`, e a mensagem nunca leva a credencial. O conector não faz retry nem guarda Checkpoint: isso é do runtime.
 2. Gere `event_id` estável para o mesmo registro na fonte (UUIDv7 a partir do id de origem). É o que permite repetir uma coleta sem duplicar.
-3. Herde `aid_connectors.testing.ConnectorContractTests` nos testes do conector. A suíte confere:
+3. Herde `soren_connectors.testing.ConnectorContractTests` nos testes do conector. A suíte confere:
    - a configuração;
    - o teste de conexão;
    - os Eventos no contrato;
    - o Checkpoint serializável e que sempre avança;
    - que retomar não repete Eventos;
    - o `event_id` estável.
-4. Registre a classe em `aid_connector_worker.sync.REGISTRY` e o `provider` na verificação de `doctor.connectors`.
+4. Registre a classe em `soren_connector_worker.sync.REGISTRY` e o `provider` na verificação de `soren.connectors`.
 
 O conector `fake` aceita falhas injetadas pela config (`fail: {page, kind, times}`, `hang_seconds`, `broken_pagination`) e serve aos testes.
 
 ## Credenciais
 
-Ficam no Supabase Vault (ADR-0006), com o nome `doctor/connector/<id>`, porque o Vault é do projeto inteiro. A tabela guarda só o `secret_id`, que o cliente nem consegue ler. A leitura é só pela `service_role`, sem papel novo no banco compartilhado (ADR-0009), e cada acesso chama `doctor.record_audit`, que o ticket #28 vai implementar.
+Ficam no Supabase Vault (ADR-0006), com o nome `soren/connector/<id>`, porque o Vault é do projeto. A tabela guarda só o `secret_id`, que o cliente nem consegue ler. A leitura é só pela `service_role`, sem papel novo no banco, e cada acesso chama `soren.record_audit`, que o ticket #28 vai implementar.
 
 ## Salesforce (`salesforce`, ticket #37)
 
@@ -86,7 +86,7 @@ O Conector lê objetos de log de integração do cliente (`*__c`), `ApexLog` e, 
   - **Web Server Flow**: a credencial é `{"client_id", "client_secret", "refresh_token"}`.
   
   O token vai sempre para `login.salesforce.com` ou `test.salesforce.com` (sandbox), e o `instance_url` devolvido precisa ser `https://*.salesforce.com` ou `*.force.com`. Assim, uma resposta adulterada não desvia a sessão (SSRF).
-- **SOQL parametrizado e limitado** (`aid_connectors/salesforce/soql.py`):
+- **SOQL parametrizado e limitado** (`soren_connectors/salesforce/soql.py`):
   - o construtor só aceita os objetos e campos da allowlist da própria config, os campos fixos de `ApexLog` e `EventLogFile`, e o objeto de log, que precisa ser `__c`;
   - filtros só com `=` e `!=` em campos da allowlist, com o valor escapado;
   - `LIMIT` obrigatório, de 1 a 2.000;
@@ -112,7 +112,7 @@ Lê os Message Processing Logs do Cloud Integration (`/api/v1/MessageProcessingL
 }
 ```
 
-- **Credencial:** a service key do plano `api` do Process Integration Runtime, `{"client_id", "client_secret"}` no Vault, trocada por token com OAuth client credentials. Token e API só em hosts da SAP BTP (`*.hana.ondemand.com`, `*.cloud.sap`), com HTTPS e sem usuário na URL (SSRF); endereço local só com `AID_SAP_ALLOW_LOOPBACK=1`, que existe só nos testes. Resposta fora do formato esperado vira erro temporário classificado.
+- **Credencial:** a service key do plano `api` do Process Integration Runtime, `{"client_id", "client_secret"}` no Vault, trocada por token com OAuth client credentials. Token e API só em hosts da SAP BTP (`*.hana.ondemand.com`, `*.cloud.sap`), com HTTPS e sem usuário na URL (SSRF); endereço local só com `SOREN_SAP_ALLOW_LOOPBACK=1`, que existe só nos testes. Resposta fora do formato esperado vira erro temporário classificado.
 - **Eventos:** `FAILED`, `ESCALATED` e `RETRY` (e `COMPLETED` com `include_completed`), um por mensagem.
   - `execution_id` = `CorrelationId`: a Execução junta os passos do iFlow e o que veio antes e depois dele;
   - `operation` e `source.resource` = o iFlow;
@@ -134,7 +134,7 @@ Não coleta Eventos: responde às consultas do enriquecimento (o pedido existe n
 }
 ```
 
-- **Endereço:** só HTTPS na porta 443, com nome de host, sem usuário, query ou fragmento. O host precisa resolver só para endereços públicos, conferido na própria conexão (SSRF e DNS rebinding, ADR-0016). Loopback só com `AID_ODATA_ALLOW_LOOPBACK=1`, que existe só nos testes.
+- **Endereço:** só HTTPS na porta 443, com nome de host, sem usuário, query ou fragmento. O host precisa resolver só para endereços públicos, conferido na própria conexão (SSRF e DNS rebinding, ADR-0016). Loopback só com `SOREN_ODATA_ALLOW_LOOPBACK=1`, que existe só nos testes.
 - **Credencial:** `{"username", "password"}` (Basic, usuário técnico só de leitura) ou `{"client_id", "client_secret"}` com `auth: "oauth_client_credentials"` e `token_url`.
 - **Consulta:** `GET <service_url>/<entity>?$filter=<field> eq '<valor>'&$top=1&$select=…`, com os nomes no padrão de identificador e o valor com as aspas dobradas. O teste de conexão lê o `$metadata`.
 - **Salesforce** também consulta, com as credenciais da Sincronização: `SELECT Id[, status] FROM <objeto> WHERE <campo> = '<valor>' LIMIT 1`.
@@ -169,7 +169,7 @@ Config:
   - nanossegundos truncados em microssegundos.
 - **Teste de conexão sem `logging.viewer`:** a mensagem diz qual permissão falta (`logging.logEntries.list`), em qual Service Account e em qual projeto. Com a API do Logging desativada, a mensagem diz isso, e não manda conceder papel.
 - **Prévia:** o teste antes de salvar (`POST /connectors/test`, usado pelo assistente) lê uma página (até 1.000 entradas) da última hora com os filtros e diz quantas atendem ("48 registros na última hora…", ou "Mais de 1.000…"). O teste de um Conector salvo lê uma entrada só: prova o acesso sem gastar a cota do cliente.
-- **Testes:** `AID_GCP_OAUTH_URL` e `AID_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O `railway.ts` não as define.
+- **Testes:** `SOREN_GCP_OAUTH_URL` e `SOREN_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O `railway.ts` não as define.
 - O enriquecimento com o Cloud Trace (opcional no ticket) fica para depois.
 
 ## Tela (ticket #16)
@@ -177,4 +177,4 @@ Config:
 - **Tela 11** (`/conectores`): um card por Conector com status (Saudável, Aguardando, Com falhas, Pausado, Desativado), última Sincronização com a contagem de eventos, Checkpoint e, com falhas, o último erro e a próxima tentativa. Todo Papel vê; só Owner e Admin com MFA veem "Adicionar", "Testar conexão", "Sincronizar", "Retomar", "Pausar", "Editar" e "Trocar credencial".
 - **Testar conexão de um Conector salvo** pede a credencial de novo: a salva não sai do Vault. A enviada serve só ao teste.
 - **Tela 12** (`/conectores/novo`): projeto, credencial (com os comandos `gcloud` copiáveis), filtros com prévia, Integração e ativação. O rascunho fica no `sessionStorage` sem a credencial; quem volta no meio cai no passo da credencial e envia a chave de novo.
-- **Tempo real:** `doctor.connectors` está na publicação `supabase_realtime`. A tela só usa o aviso para buscar de novo na API; o evento passa pelo RLS e pelos privilégios de coluna, então não traz `secret_id`.
+- **Tempo real:** `soren.connectors` está na publicação `supabase_realtime`. A tela só usa o aviso para buscar de novo na API; o evento passa pelo RLS e pelos privilégios de coluna, então não traz `secret_id`.

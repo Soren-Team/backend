@@ -2,7 +2,7 @@
 // um pico de 200 Eventos/s por 10 min. O total aceito sai no resumo (`events_accepted`), e o
 // verify.py confere no banco: zero perda e lag p95 < 60 s.
 //
-//   INGESTION_TOKEN=aid_ing_… INTEGRATION_ID=… RUN_ID=carga-1 API_URL=https://api… \
+//   INGESTION_TOKEN=soren_ing_… INTEGRATION_ID=… RUN_ID=carga-1 API_URL=https://api… \
 //     k6 run --summary-export=ingestion-summary.json tests/load/ingestion.js
 import http from "k6/http";
 import { Counter } from "k6/metrics";

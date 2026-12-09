@@ -4,9 +4,9 @@ import random
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from aid_correlation import Correlator, EventRef, Settings, execution_status, merge_plan
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from soren_correlation import Correlator, EventRef, Settings, execution_status, merge_plan
 
 TENANT = "00000000-0000-4000-8000-00000000ac01"
 OTHER_TENANT = "00000000-0000-4000-8000-00000000be01"

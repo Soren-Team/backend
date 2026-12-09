@@ -10,9 +10,9 @@ import aio_pika
 import httpx
 import pytest
 import pytest_asyncio
-from aid_relay.publisher import PublishError
-from aid_relay.rabbit import RabbitPublisher, Topology
-from aid_relay.topics import TOPICS
+from soren_relay.publisher import PublishError
+from soren_relay.rabbit import RabbitPublisher, Topology
+from soren_relay.topics import TOPICS
 
 URL = os.environ.get("AMQP_TEST_URL")
 pytestmark = [

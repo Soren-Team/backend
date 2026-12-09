@@ -7,8 +7,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -42,18 +42,18 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
             " (:a, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :ea),"
             " (:v, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :ev)",
             "insert into public.organizations (id, name, slug) values (:t, 'Mapas', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :a, 'member'), (:t, :v, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :a, 'analyst'), (:t, :v, 'viewer')",
-            "insert into doctor.integrations"
+            "insert into soren.integrations"
             " (id, tenant_id, name, source_system, target_system, environment)"
             " values (:g, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
-            "insert into doctor.imports (id, tenant_id, integration_id, filename, size_bytes,"
+            "insert into soren.imports (id, tenant_id, integration_id, filename, size_bytes,"
             " sha256, format, status, total_lines, rejected)"
             " values (:i, :t, :g, 'sm58.csv', 10, repeat('a', 64), 'csv', 'done', 3, 2)",
-            "insert into doctor.import_rejections (tenant_id, import_id, line_number, reason)"
+            "insert into soren.import_rejections (tenant_id, import_id, line_number, reason)"
             " values (:t, :i, 3, 'linha sem data (timestamp)'),"
             " (:t, :i, 2, 'JSON inválido; \"x\"')",
         ):
@@ -73,7 +73,7 @@ async def org(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     yield ids
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.tenants where id = :t"), {"t": ids["tenant"]}
+            text("delete from soren.tenants where id = :t"), {"t": ids["tenant"]}
         )
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": ids["tenant"]}
@@ -99,7 +99,7 @@ def as_member(user: str, tenant: str, role: str) -> Claims:
 async def test_mapeamento_sugerido_salvo_e_lido_pela_integracao(
     engine: AsyncEngine, org: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     app = create_app()
@@ -144,7 +144,7 @@ async def test_mapeamento_sugerido_salvo_e_lido_pela_integracao(
 async def test_linhas_rejeitadas_saem_em_csv_na_ordem_do_arquivo(
     engine: AsyncEngine, org: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     app = create_app()

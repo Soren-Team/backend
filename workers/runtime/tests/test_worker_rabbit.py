@@ -13,9 +13,9 @@ import aio_pika
 import httpx
 import pytest
 import pytest_asyncio
-from aid_relay.rabbit import MAX_ATTEMPTS, RabbitPublisher, Topology
-from aid_worker.main import Message
-from aid_worker.rabbit import Consumer
+from soren_relay.rabbit import MAX_ATTEMPTS, RabbitPublisher, Topology
+from soren_worker.main import Message
+from soren_worker.rabbit import Consumer
 
 URL = os.environ.get("AMQP_TEST_URL")
 pytestmark = [
@@ -169,8 +169,8 @@ async def test_limita_as_mensagens_ao_mesmo_tempo_no_worker_inteiro(topology: To
 
 
 async def test_healthz_acompanha_o_consumo(topology: Topology) -> None:
-    from aid_worker.main import create_app
     from fastapi.testclient import TestClient
+    from soren_worker.main import create_app
 
     async def handler(_: Message) -> None:
         return None

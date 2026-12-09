@@ -9,8 +9,8 @@ from uuid import uuid4
 import aio_pika
 import pytest
 import pytest_asyncio
-from aid_relay.rabbit import RabbitPublisher, Topology
-from aid_relay.relay import drain
+from soren_relay.rabbit import RabbitPublisher, Topology
+from soren_relay.relay import drain
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -42,14 +42,14 @@ async def tenant(engine: AsyncEngine) -> AsyncIterator[str]:
             {"t": tenant_id, "s": f"t-{tenant_id[:30]}"},
         )
         await connection.execute(
-            text("insert into doctor.tenants (id) values (:t)"), {"t": tenant_id}
+            text("insert into soren.tenants (id) values (:t)"), {"t": tenant_id}
         )
     yield tenant_id
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.outbox_messages where tenant_id = :t"), {"t": tenant_id}
+            text("delete from soren.outbox_messages where tenant_id = :t"), {"t": tenant_id}
         )
-        await connection.execute(text("delete from doctor.tenants where id = :t"), {"t": tenant_id})
+        await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant_id})
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": tenant_id}
         )
@@ -77,7 +77,7 @@ async def enqueue(engine: AsyncEngine, tenant: str, topic: str) -> int:
         return int(
             await connection.scalar(
                 text(
-                    "insert into doctor.outbox_messages (tenant_id, topic, payload)"
+                    "insert into soren.outbox_messages (tenant_id, topic, payload)"
                     " values (:t, :topic, cast(:p as jsonb)) returning id"
                 ),
                 {"t": tenant, "topic": topic, "p": json.dumps({"import_id": "abc"})},
@@ -91,7 +91,7 @@ async def state(engine: AsyncEngine, message_id: int) -> tuple[bool, int]:
             await connection.execute(
                 text(
                     "select published_at is not null as published, attempts"
-                    " from doctor.outbox_messages where id = :i"
+                    " from soren.outbox_messages where id = :i"
                 ),
                 {"i": message_id},
             )

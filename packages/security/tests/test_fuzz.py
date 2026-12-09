@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from aid_security import Sanitizer
-from aid_security.sanitizer import MAX_STRING_BYTES, TRUNCATED
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from soren_security import Sanitizer
+from soren_security.sanitizer import MAX_STRING_BYTES, TRUNCATED
 
 sanitizer = Sanitizer()
 LONGEST_MARKER = len("[REMOVIDO:salesforce_session]")

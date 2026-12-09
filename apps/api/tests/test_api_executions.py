@@ -4,13 +4,13 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.storage import Storage, get_storage
-from aid_api.executions.repo import ExecutionRepository, get_execution_repository
-from aid_api.executions.schemas import ExecutionPage, ExecutionSearch
-from aid_api.main import create_app
-from aid_security.references import derive_tenant_key, reference_hmac
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.storage import Storage, get_storage
+from soren_api.executions.repo import ExecutionRepository, get_execution_repository
+from soren_api.executions.schemas import ExecutionPage, ExecutionSearch
+from soren_api.main import create_app
+from soren_security.references import derive_tenant_key, reference_hmac
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 RAW_ID = "00000000-0000-4000-8000-0000000000aa"
@@ -34,7 +34,7 @@ class FakeRepository(ExecutionRepository):
 
 class FakeStorage(Storage):
     async def sign_download(
-        self, token: str, path: str, seconds: int, bucket: str = "doctor-raw-logs"
+        self, token: str, path: str, seconds: int, bucket: str = "soren-raw-logs"
     ) -> str:
         return f"https://storage.test/{path}?expira={seconds}"
 

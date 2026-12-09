@@ -10,12 +10,12 @@ from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims
-from aid_api.core.db import tenant_tx
-from aid_api.core.errors import ApiError
-from aid_api.core.idempotency import IdempotencyStore
-from aid_api.integrations.repo import IntegrationRepository
-from aid_api.integrations.schemas import IntegrationChange, NewIntegration
+from soren_api.core.auth import Claims
+from soren_api.core.db import tenant_tx
+from soren_api.core.errors import ApiError
+from soren_api.core.idempotency import IdempotencyStore
+from soren_api.integrations.repo import IntegrationRepository
+from soren_api.integrations.schemas import IntegrationChange, NewIntegration
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -76,7 +76,7 @@ async def tenants(engine: AsyncEngine, user: str) -> AsyncIterator[tuple[str, st
                 {"i": tenant, "s": f"t-{tenant}"[:40].rstrip("-")},
             )
             await connection.execute(
-                text("insert into doctor.tenants (id) values (:i)"), {"i": tenant}
+                text("insert into soren.tenants (id) values (:i)"), {"i": tenant}
             )
             await connection.execute(
                 text(
@@ -87,7 +87,7 @@ async def tenants(engine: AsyncEngine, user: str) -> AsyncIterator[tuple[str, st
             )
             await connection.execute(
                 text(
-                    "insert into doctor.memberships (tenant_id, user_id, role)"
+                    "insert into soren.memberships (tenant_id, user_id, role)"
                     " values (:t, :u, 'viewer')"
                 ),
                 {"t": tenant, "u": user},
@@ -95,9 +95,7 @@ async def tenants(engine: AsyncEngine, user: str) -> AsyncIterator[tuple[str, st
     yield first, second
     async with engine.begin() as connection:
         for tenant in (first, second):
-            await connection.execute(
-                text("delete from doctor.tenants where id = :i"), {"i": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :i"), {"i": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :i"), {"i": tenant}
             )
@@ -118,8 +116,8 @@ async def test_rls_age_dentro_da_api_sem_filtro_de_tenant(
     engine: AsyncEngine, tenants: tuple[str, str], user: str
 ) -> None:
     first, second = tenants
-    await assert_isolated(engine, claims_for(first, user), "doctor.tenants", "id", first)
-    await assert_isolated(engine, claims_for(second, user), "doctor.tenants", "id", second)
+    await assert_isolated(engine, claims_for(first, user), "soren.tenants", "id", first)
+    await assert_isolated(engine, claims_for(second, user), "soren.tenants", "id", second)
 
 
 @pytest.mark.asyncio
@@ -196,7 +194,7 @@ async def add_admin(engine: AsyncEngine, tenant_id: str, user_id: str) -> None:
         )
         await connection.execute(
             text(
-                "insert into doctor.memberships (tenant_id, user_id, role) values (:t, :u, 'admin')"
+                "insert into soren.memberships (tenant_id, user_id, role) values (:t, :u, 'admin')"
                 " on conflict (tenant_id, user_id) do update set role = excluded.role"
             ),
             {"t": tenant_id, "u": user_id},
@@ -265,7 +263,7 @@ async def test_exclui_integracao_sem_historico_e_recusa_com_historico(
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "insert into doctor.executions (tenant_id, integration_id, status,"
+                "insert into soren.executions (tenant_id, integration_id, status,"
                 " first_event_at, last_event_at, correlation_keys)"
                 " values (:t, :i, 'failed', now(), now(), '{}')"
             ),
@@ -309,7 +307,7 @@ async def test_admin_rebaixado_com_jwt_antigo_recebe_403_e_nao_404(
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "update doctor.memberships set role = 'analyst'"
+                "update soren.memberships set role = 'analyst'"
                 " where tenant_id = :t and user_id = :u"
             ),
             {"t": first, "u": user},
@@ -327,9 +325,9 @@ async def test_admin_rebaixado_com_jwt_antigo_recebe_403_e_nao_404(
 async def test_token_de_ingestao_grava_lote_no_tenant_do_token_sem_service_role(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.ingestion.repo import IngestionRepository
-    from aid_api.ingestion.service import new_token
-    from aid_api.integrations.repo import IntegrationRepository
+    from soren_api.ingestion.repo import IngestionRepository
+    from soren_api.ingestion.service import new_token
+    from soren_api.integrations.repo import IntegrationRepository
 
     first, _ = tenants
     await add_admin(engine, first, user)
@@ -340,7 +338,7 @@ async def test_token_de_ingestao_grava_lote_no_tenant_do_token_sem_service_role(
     )
     token, token_hash, prefix = new_token()
     repository = IngestionRepository()
-    import aid_api.core.db as db
+    import soren_api.core.db as db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     await repository.create_token(admin, "SAP PI", integration.id, token_hash, prefix)
@@ -353,15 +351,15 @@ async def test_token_de_ingestao_grava_lote_no_tenant_do_token_sem_service_role(
             await connection.execute(
                 text(
                     "select b.tenant_id::text, b.event_count, o.topic"
-                    " from doctor.ingestion_batches b"
-                    " join doctor.outbox_messages o on o.payload ->> 'batch_id' = b.id::text"
+                    " from soren.ingestion_batches b"
+                    " join soren.outbox_messages o on o.payload ->> 'batch_id' = b.id::text"
                     " where b.id = cast(:b as uuid)"
                 ),
                 {"b": batch_id},
             )
         ).one()
         await connection.execute(
-            text("delete from doctor.outbox_messages where tenant_id = :t"), {"t": first}
+            text("delete from soren.outbox_messages where tenant_id = :t"), {"t": first}
         )
     assert (row.tenant_id, row.event_count, row.topic) == (first, 1, "ingestion.raw")
     assert token.startswith(prefix)
@@ -371,9 +369,9 @@ async def test_token_de_ingestao_grava_lote_no_tenant_do_token_sem_service_role(
 async def test_conector_criado_pela_api_guarda_a_credencial_so_no_vault(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.connectors.repo import ConnectorRepository
-    from aid_api.connectors.schemas import ConnectorChange, NewConnector
-    from aid_api.integrations.repo import IntegrationRepository
+    from soren_api.connectors.repo import ConnectorRepository
+    from soren_api.connectors.schemas import ConnectorChange, NewConnector
+    from soren_api.integrations.repo import IntegrationRepository
 
     first, _ = tenants
     await add_admin(engine, first, user)
@@ -382,7 +380,7 @@ async def test_conector_criado_pela_api_guarda_a_credencial_so_no_vault(
         admin,
         NewIntegration(name="GCP", source_system="gcp", target_system="sap", environment="prd"),
     )
-    import aid_api.core.db as db
+    import soren_api.core.db as db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     repository = ConnectorRepository()
@@ -408,11 +406,11 @@ async def test_conector_criado_pela_api_guarda_a_credencial_so_no_vault(
     async with engine.begin() as connection:
         await connection.execute(text("set local role service_role"))
         stored = await connection.scalar(
-            text("select doctor.get_connector_secret(cast(:c as uuid))"), {"c": created.id}
+            text("select soren.get_connector_secret(cast(:c as uuid))"), {"c": created.id}
         )
         await connection.execute(text("reset role"))
         await connection.execute(
-            text("delete from vault.secrets where name = 'doctor/connector/' || :c"),
+            text("delete from vault.secrets where name = 'soren/connector/' || :c"),
             {"c": created.id},
         )
     assert stored == "trocada"
@@ -420,7 +418,7 @@ async def test_conector_criado_pela_api_guarda_a_credencial_so_no_vault(
 
 async def seed_explorer(engine: AsyncEngine, tenant: str, other: str) -> dict[str, str]:
     """Duas Execuções visíveis, uma fundida e uma de outra Organização com o mesmo execution_id."""
-    from aid_security.references import derive_tenant_key, reference_hmac
+    from soren_security.references import derive_tenant_key, reference_hmac
 
     ids = {name: str(uuid4()) for name in ("i", "o", "x1", "x2", "x3", "xo", "e1", "e2", "raw")}
     reference = reference_hmac(
@@ -429,19 +427,19 @@ async def seed_explorer(engine: AsyncEngine, tenant: str, other: str) -> dict[st
     t0 = datetime(2026, 11, 2, 14, 2, tzinfo=UTC)
     statements = [
         (
-            "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+            "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
             " environment) values (:i, :t, 'Pedidos SF → SAP', 'salesforce', 'sap', 'prd'),"
             " (:o, :other, 'Outra', 'sap', 'gcp', 'prd')",
             {},
         ),
         (
-            "insert into doctor.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
+            "insert into soren.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
             " source) values (:raw, :t, :path, repeat('a', 64), 10,"
             " 'api')",
             {},
         ),
         (
-            "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+            "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
             " last_event_at, duration_ms, event_count, correlation_keys, closed_at) values"
             " (:x1, :t, :i, 'failed', :t0, :t30, 30000, 2, cast(:k1 as jsonb), now()),"
             " (:x2, :t, :i, 'success', :before, :before, 0, 1,"
@@ -459,13 +457,13 @@ async def seed_explorer(engine: AsyncEngine, tenant: str, other: str) -> dict[st
             },
         ),
         (
-            "insert into doctor.executions (id, tenant_id, integration_id, first_event_at,"
+            "insert into soren.executions (id, tenant_id, integration_id, first_event_at,"
             " last_event_at, merged_into, closed_at) values (:x3, :t, :i, :t0, :t0, :x1, now())",
             {},
         ),
-        ("select doctor.ensure_event_partition('2026-11-02')", {}),
+        ("select soren.ensure_event_partition('2026-11-02')", {}),
         (
-            "insert into doctor.events (id, tenant_id, integration_id, raw_log_object_id,"
+            "insert into soren.events (id, tenant_id, integration_id, raw_log_object_id,"
             " timestamp, schema_version, source, operation, severity, error, dedup_key,"
             " execution_id, execution_ref, correlated_by, sanitization_report) values"
             " (:e1, :t, :i, :raw, :t0, '1.0', cast(:src as jsonb), 'BAPI', 'INFO', null, :d1,"
@@ -481,17 +479,17 @@ async def seed_explorer(engine: AsyncEngine, tenant: str, other: str) -> dict[st
             },
         ),
         (
-            "insert into doctor.rule_matches (tenant_id, execution_id, rule_code, rule_version,"
+            "insert into soren.rule_matches (tenant_id, execution_id, rule_code, rule_version,"
             " matched_event_ids)"
             " values (:t, :x1, 'INT-003', '2026.10.1', array[cast(:e2 as uuid)])",
             {},
         ),
         (
-            "with created as (insert into doctor.incidents (tenant_id, integration_id, title,"
+            "with created as (insert into soren.incidents (tenant_id, integration_id, title,"
             " category, severity, rule_code, rule_version, first_seen_at, last_seen_at,"
             " execution_count) values (:t, :i, 'Timeout · Pedidos SF → SAP', 'TIMEOUT',"
             " 'critical', 'INT-003', '2026.10.1', :t0, :t0, 1) returning id)"
-            " insert into doctor.incident_executions (tenant_id, incident_id, execution_id)"
+            " insert into soren.incident_executions (tenant_id, incident_id, execution_id)"
             " select :t, id, :x1 from created",
             {},
         ),
@@ -518,9 +516,9 @@ async def seed_explorer(engine: AsyncEngine, tenant: str, other: str) -> dict[st
 async def test_explorador_busca_pagina_e_isola(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.executions.repo import ExecutionRepository
-    from aid_api.executions.schemas import ExecutionSearch
+    import soren_api.core.db as db
+    from soren_api.executions.repo import ExecutionRepository
+    from soren_api.executions.schemas import ExecutionSearch
 
     first, second = tenants
     seeded = await seed_explorer(engine, first, second)
@@ -570,8 +568,8 @@ async def test_explorador_busca_pagina_e_isola(
 async def test_download_do_log_bruto_exige_analyst(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.executions.repo import ExecutionRepository
+    import soren_api.core.db as db
+    from soren_api.executions.repo import ExecutionRepository
 
     first, second = tenants
     seeded = await seed_explorer(engine, first, second)
@@ -594,7 +592,7 @@ async def test_download_do_log_bruto_exige_analyst(
         audited = (
             await connection.execute(
                 text(
-                    "select action, actor_id::text, resource_id from doctor.audit_logs"
+                    "select action, actor_id::text, resource_id from soren.audit_logs"
                     " where tenant_id = :t and action like 'raw_log.%' order by id"
                 ),
                 {"t": first},
@@ -604,7 +602,7 @@ async def test_download_do_log_bruto_exige_analyst(
     assert [tuple(row) for row in audited] == [("raw_log.downloaded", user, seeded["raw"])]
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.memberships set role = 'viewer' where user_id = :u"), {"u": user}
+            text("update soren.memberships set role = 'viewer' where user_id = :u"), {"u": user}
         )
     with pytest.raises(ApiError) as denied:
         await repository.raw_log_download(claims_for(first, user, "viewer"), seeded["raw"], sign)
@@ -615,16 +613,16 @@ async def test_download_do_log_bruto_exige_analyst(
 async def test_incidentes_busca_contagens_fluxo_e_comentarios(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.incidents.repo import IncidentRepository
-    from aid_api.incidents.schemas import IncidentChange, IncidentSearch, NewComment
+    import soren_api.core.db as db
+    from soren_api.incidents.repo import IncidentRepository
+    from soren_api.incidents.schemas import IncidentChange, IncidentSearch, NewComment
 
     first, second = tenants
     seeded = await seed_explorer(engine, first, second)
     await add_admin(engine, first, user)
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.memberships set role = 'analyst' where user_id = :u"), {"u": user}
+            text("update soren.memberships set role = 'analyst' where user_id = :u"), {"u": user}
         )
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     analyst = claims_for(first, user, "analyst")
@@ -672,9 +670,9 @@ async def test_incidentes_busca_contagens_fluxo_e_comentarios(
 async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincronizacao(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.connectors.repo import ConnectorRepository
-    from aid_api.connectors.schemas import NewConnector
-    from aid_api.integrations.repo import IntegrationRepository
+    from soren_api.connectors.repo import ConnectorRepository
+    from soren_api.connectors.schemas import NewConnector
+    from soren_api.integrations.repo import IntegrationRepository
 
     first, _ = tenants
     await add_admin(engine, first, user)
@@ -685,7 +683,7 @@ async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincro
             name="GCP tela", source_system="gcp", target_system="sap", environment="prd"
         ),
     )
-    import aid_api.core.db as db
+    import soren_api.core.db as db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     repository = ConnectorRepository()
@@ -708,7 +706,7 @@ async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincro
         for minute, records in ((0, 7), (5, 1204)):
             await connection.execute(
                 text(
-                    "insert into doctor.connector_syncs"
+                    "insert into soren.connector_syncs"
                     " (tenant_id, connector_id, started_at, finished_at, status, records)"
                     " values (:t, cast(:c as uuid), :s, :s,"
                     " 'succeeded', :r)"
@@ -723,14 +721,14 @@ async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincro
         # Em andamento não conta: a contagem é da última que terminou.
         await connection.execute(
             text(
-                "insert into doctor.connector_syncs (tenant_id, connector_id, started_at)"
+                "insert into soren.connector_syncs (tenant_id, connector_id, started_at)"
                 " values (:t, cast(:c as uuid), '2026-11-03 10:10Z')"
             ),
             {"t": first, "c": created.id},
         )
         await connection.execute(
             text(
-                "update doctor.connectors set checkpoint = '{\"page\": 3}'"
+                "update soren.connectors set checkpoint = '{\"page\": 3}'"
                 " where id = cast(:c as uuid)"
             ),
             {"c": created.id},
@@ -741,7 +739,7 @@ async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincro
     assert shown.paused_reason is None
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from vault.secrets where name = 'doctor/connector/' || :c"),
+            text("delete from vault.secrets where name = 'soren/connector/' || :c"),
             {"c": created.id},
         )
 
@@ -750,8 +748,8 @@ async def test_conector_mostra_intervalo_checkpoint_e_registros_da_ultima_sincro
 async def test_dashboard_bate_com_as_consultas_de_controle(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.dashboard.repo import DashboardRepository
+    import soren_api.core.db as db
+    from soren_api.dashboard.repo import DashboardRepository
 
     first, second = tenants
     integration = str(uuid4())
@@ -759,14 +757,14 @@ async def test_dashboard_bate_com_as_consultas_de_controle(
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "insert into doctor.integrations (id, tenant_id, name, source_system,"
+                "insert into soren.integrations (id, tenant_id, name, source_system,"
                 " target_system, environment) values (:i, :t, 'Painel', 'salesforce', 'sap', 'prd')"
             ),
             {"i": integration, "t": first},
         )
         await connection.execute(
             text(
-                "insert into doctor.incidents (tenant_id, integration_id, title, category,"
+                "insert into soren.incidents (tenant_id, integration_id, title, category,"
                 " severity, rule_code, rule_version, first_seen_at, last_seen_at, status,"
                 " resolution_note, resolved_at) values (:t, :i, 'Timeout', 'TIMEOUT', 'high',"
                 " 'INT-003', '2026.10.1', :f, :f, 'resolved', 'ok', :r),"
@@ -784,7 +782,7 @@ async def test_dashboard_bate_com_as_consultas_de_controle(
         for index, status in enumerate(("failed", "failed", "failed", "success")):
             await connection.execute(
                 text(
-                    "insert into doctor.executions (tenant_id, integration_id, status,"
+                    "insert into soren.executions (tenant_id, integration_id, status,"
                     " first_event_at, last_event_at) values (:t, :i, :s, :at, :at)"
                 ),
                 {
@@ -795,7 +793,7 @@ async def test_dashboard_bate_com_as_consultas_de_controle(
                 },
             )
         await connection.execute(text("set local role service_role"))
-        await connection.execute(text("select doctor.refresh_execution_stats()"))
+        await connection.execute(text("select soren.refresh_execution_stats()"))
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     board = await DashboardRepository().load(claims_for(first, user), "24h", None, None, now)
     assert board.executions.value == 4
@@ -815,25 +813,25 @@ async def test_dashboard_bate_com_as_consultas_de_controle(
 async def test_diagnostico_pedido_pela_api_publicado_pelo_worker_e_lido_isolado(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.diagnoses.repo import DiagnosisRepository
-    from aid_api.diagnoses.schemas import DiagnosisRequest
-    from aid_diagnosis_engine.llm.fake import FakeProvider
-    from aid_diagnosis_worker.diagnose import diagnose
+    import soren_api.core.db as db
+    from soren_api.diagnoses.repo import DiagnosisRepository
+    from soren_api.diagnoses.schemas import DiagnosisRequest
+    from soren_diagnosis_engine.llm.fake import FakeProvider
+    from soren_diagnosis_worker.diagnose import diagnose
 
     first, second = tenants
     seeded = await seed_explorer(engine, first, second)
     await add_admin(engine, first, user)
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.memberships set role = 'analyst' where user_id = :u"), {"u": user}
+            text("update soren.memberships set role = 'analyst' where user_id = :u"), {"u": user}
         )
         incident = await connection.scalar(
-            text("select id::text from doctor.incidents where tenant_id = cast(:t as uuid)"),
+            text("select id::text from soren.incidents where tenant_id = cast(:t as uuid)"),
             {"t": first},
         )
         match = await connection.scalar(
-            text("select id::text from doctor.rule_matches where tenant_id = cast(:t as uuid)"),
+            text("select id::text from soren.rule_matches where tenant_id = cast(:t as uuid)"),
             {"t": first},
         )
     monkeypatch.setattr(db, "get_engine", lambda: engine)
@@ -888,26 +886,26 @@ async def test_diagnostico_pedido_pela_api_publicado_pelo_worker_e_lido_isolado(
 async def test_revisao_auditada_e_promocao_do_incidente_resolvido(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.diagnoses.repo import DiagnosisRepository
-    from aid_api.diagnoses.schemas import FeedbackRequest
-    from aid_api.incidents.repo import IncidentRepository
-    from aid_api.incidents.schemas import IncidentChange
+    import soren_api.core.db as db
+    from soren_api.diagnoses.repo import DiagnosisRepository
+    from soren_api.diagnoses.schemas import FeedbackRequest
+    from soren_api.incidents.repo import IncidentRepository
+    from soren_api.incidents.schemas import IncidentChange
 
     first, second = tenants
     await seed_explorer(engine, first, second)
     await add_admin(engine, first, user)
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.memberships set role = 'analyst' where user_id = :u"), {"u": user}
+            text("update soren.memberships set role = 'analyst' where user_id = :u"), {"u": user}
         )
         incident = await connection.scalar(
-            text("select id::text from doctor.incidents where tenant_id = cast(:t as uuid)"),
+            text("select id::text from soren.incidents where tenant_id = cast(:t as uuid)"),
             {"t": first},
         )
         diagnosis = await connection.scalar(
             text(
-                "insert into doctor.diagnoses (tenant_id, incident_id, version, status, stage,"
+                "insert into soren.diagnoses (tenant_id, incident_id, version, status, stage,"
                 " requested_mode, mode, processing_key, probable_cause, classification,"
                 " published_at) values (cast(:t as uuid), cast(:i as uuid), 1, 'published',"
                 " 'done', 'hybrid', 'hybrid', 'k', 'Gateway lento.', 'UPSTREAM_TIMEOUT', now())"
@@ -955,10 +953,10 @@ async def test_revisao_auditada_e_promocao_do_incidente_resolvido(
 async def test_auditoria_registra_a_troca_de_papel_com_a_requisicao_e_so_o_gestor_le(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    import aid_api.core.request_meta as request_meta
-    from aid_api.audit.repo import AuditRepository
-    from aid_api.audit.schemas import AuditSearch
+    import soren_api.core.db as db
+    import soren_api.core.request_meta as request_meta
+    from soren_api.audit.repo import AuditRepository
+    from soren_api.audit.schemas import AuditSearch
 
     first, _ = tenants
     await add_admin(engine, first, user)
@@ -970,7 +968,7 @@ async def test_auditoria_registra_a_troca_de_papel_com_a_requisicao_e_so_o_gesto
         admin = claims_for(first, user, "admin", aal="aal2")
         async with tenant_tx(admin, engine) as connection:
             await connection.execute(
-                text("select doctor.switch_organization(cast(:t as uuid))"), {"t": first}
+                text("select soren.switch_organization(cast(:t as uuid))"), {"t": first}
             )
     finally:
         request_meta._meta.reset(token)
@@ -1005,10 +1003,10 @@ async def test_auditoria_registra_a_troca_de_papel_com_a_requisicao_e_so_o_gesto
 async def test_retencao_envio_ao_llm_exclusao_e_titular(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.core.references import reference_of
-    from aid_api.privacy.repo import PrivacyRepository
-    from aid_api.privacy.schemas import DeletionRequest, RetentionChange
+    import soren_api.core.db as db
+    from soren_api.core.references import reference_of
+    from soren_api.privacy.repo import PrivacyRepository
+    from soren_api.privacy.schemas import DeletionRequest, RetentionChange
 
     first, _ = tenants
     seeded = await seed_explorer(engine, first, tenants[1])
@@ -1045,7 +1043,7 @@ async def test_retencao_envio_ao_llm_exclusao_e_titular(
     assert reference is not None
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.events set business_reference = :r where id = cast(:e as uuid)"),
+            text("update soren.events set business_reference = :r where id = cast(:e as uuid)"),
             {"r": reference, "e": seeded["e2"]},
         )
     assert (await repository.find_subject(admin, reference)).events >= 1
@@ -1057,18 +1055,18 @@ async def test_retencao_envio_ao_llm_exclusao_e_titular(
 async def test_uso_da_organizacao_com_os_limites_do_plano(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
-    from aid_api.usage.repo import UsageRepository
+    import soren_api.core.db as db
+    from soren_api.usage.repo import UsageRepository
 
     first, second = tenants
     await add_admin(engine, first, user)
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "insert into doctor.usage_records (tenant_id, resource, period_start, quantity)"
+                "insert into soren.usage_records (tenant_id, resource, period_start, quantity)"
                 " values (cast(:t as uuid), 'diagnoses_llm',"
-                " doctor.usage_period('diagnoses_llm'), 910),"
-                " (cast(:o as uuid), 'diagnoses_llm', doctor.usage_period('diagnoses_llm'), 5)"
+                " soren.usage_period('diagnoses_llm'), 910),"
+                " (cast(:o as uuid), 'diagnoses_llm', soren.usage_period('diagnoses_llm'), 5)"
             ),
             {"t": first, "o": second},
         )
@@ -1092,8 +1090,8 @@ async def test_relatorio_lista_com_os_links_ativos_contra_o_banco(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """O histórico traz os links ativos numa consulta só (sem assinar URL por relatório)."""
-    from aid_api.core import db
-    from aid_api.reports.repo import ReportRepository
+    from soren_api.core import db
+    from soren_api.reports.repo import ReportRepository
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     tenant = tenants[0]
@@ -1102,18 +1100,18 @@ async def test_relatorio_lista_com_os_links_ativos_contra_o_banco(
         for sql in (
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :u, 'member') on conflict do nothing",
-            "insert into doctor.memberships (tenant_id, user_id, role) values (:t, :u, 'analyst')"
+            "insert into soren.memberships (tenant_id, user_id, role) values (:t, :u, 'analyst')"
             " on conflict (tenant_id, user_id) do update set role = excluded.role",
-            "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+            "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
             " environment) values (:g, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
-            "insert into doctor.incidents (id, tenant_id, integration_id, title, category,"
+            "insert into soren.incidents (id, tenant_id, integration_id, title, category,"
             " severity, rule_code, rule_version, first_seen_at, last_seen_at, execution_count)"
             " values (:i, :t, :g, 'Timeout', 'TIMEOUT', 'high', 'INT-003', '2026.10.1', now(),"
             " now(), 1)",
-            "insert into doctor.reports (id, tenant_id, incident_id, format, status, storage_path,"
+            "insert into soren.reports (id, tenant_id, incident_id, format, status, storage_path,"
             " content_sha256, processing_key) values (cast(:r as uuid), :t, :i, 'pdf',"
             " 'ready', 'x.pdf', repeat('c', 64), 'k-' || cast(:r as text))",
-            "insert into doctor.report_shares (tenant_id, report_id, token_hash, download_url,"
+            "insert into soren.report_shares (tenant_id, report_id, token_hash, download_url,"
             " expires_at, revoked_at) values (:t, :r, repeat('1', 64), 'u',"
             " now() + interval '1 day', null), (:t, :r, repeat('2', 64), 'u',"
             " now() + interval '1 day', now())",
@@ -1127,7 +1125,7 @@ async def test_relatorio_lista_com_os_links_ativos_contra_o_banco(
         assert [len(item.shares) for item in found] == [1]
         async with engine.begin() as connection:
             await connection.execute(
-                text("update doctor.memberships set role = 'viewer' where user_id = :u"),
+                text("update soren.memberships set role = 'viewer' where user_id = :u"),
                 {"u": user},
             )
         viewer = await repository.for_incident(claims_for(tenant, user, "viewer"), incident)
@@ -1136,7 +1134,7 @@ async def test_relatorio_lista_com_os_links_ativos_contra_o_banco(
         async with engine.begin() as connection:
             for table in ("reports", "incidents", "integrations", "memberships"):
                 await connection.execute(
-                    text(f"delete from doctor.{table} where tenant_id = :t"),  # noqa: S608
+                    text(f"delete from soren.{table} where tenant_id = :t"),  # noqa: S608
                     {"t": tenant},
                 )
             await connection.execute(
@@ -1171,7 +1169,7 @@ async def test_lista_traz_a_taxa_de_erro_das_ultimas_24_horas(
         ):
             await connection.execute(
                 text(
-                    "insert into doctor.execution_stats_hourly"
+                    "insert into soren.execution_stats_hourly"
                     " (tenant_id, integration_id, hour, total, failed)"
                     " values (:t, :i, :h, :total, :failed)"
                 ),
@@ -1186,14 +1184,14 @@ async def test_lista_traz_a_taxa_de_erro_das_ultimas_24_horas(
 
 
 @pytest.mark.asyncio
-async def test_organizacao_do_jayv_coder_aparece_e_o_owner_ativa_o_doctor_sem_criar_outra(
+async def test_organizacao_do_jayv_coder_aparece_e_o_owner_ativa_o_soren_sem_criar_outra(
     engine: AsyncEngine, user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Quem já tem Organização no jayv-coder: o /me a lista para ativar; o owner ativa e os
     membros entram com o Papel equivalente no próximo /me (ADR-0025)."""
-    import aid_api.core.db as db
-    from aid_api.orgs.repo import MeRepository, OrganizationRepository
-    from aid_api.orgs.schemas import EnabledOrganization
+    import soren_api.core.db as db
+    from soren_api.orgs.repo import MeRepository, OrganizationRepository
+    from soren_api.orgs.schemas import EnabledOrganization
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     org, member = str(uuid4()), str(uuid4())
@@ -1241,7 +1239,7 @@ async def test_organizacao_do_jayv_coder_aparece_e_o_owner_ativa_o_doctor_sem_cr
         assert again.value.code == "already_enabled"
     finally:
         async with engine.begin() as connection:
-            await connection.execute(text("delete from doctor.tenants where id = :i"), {"i": org})
+            await connection.execute(text("delete from soren.tenants where id = :i"), {"i": org})
             await connection.execute(
                 text("delete from public.organizations where id = :i"), {"i": org}
             )
@@ -1252,12 +1250,12 @@ async def test_organizacao_do_jayv_coder_aparece_e_o_owner_ativa_o_doctor_sem_cr
 async def test_me_responde_mesmo_se_o_acesso_automatico_falhar(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O /me é leitura: uma falha ao dar o Vínculo automático (ADR-0025) não derruba o Doctor."""
-    import aid_api.core.db as db
-    from aid_api.orgs.repo import MeRepository
+    """O /me é leitura: uma falha ao dar o Vínculo automático (ADR-0025) não derruba o Soren."""
+    import soren_api.core.db as db
+    from soren_api.orgs.repo import MeRepository
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
-    monkeypatch.setattr(MeRepository, "JOIN", "select doctor.funcao_que_nao_existe()")
+    monkeypatch.setattr(MeRepository, "JOIN", "select soren.funcao_que_nao_existe()")
     first, second = tenants
     me = await MeRepository().me(claims_for(first, user))
     assert {item.id for item in me.organizations} == {first, second}
@@ -1268,14 +1266,14 @@ async def test_organizacao_com_mfa_obrigatorio_recusa_sessao_sem_mfa(
     engine: AsyncEngine, tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#49: com o MFA obrigatório, aal1 recebe 403 `mfa_required`; o /me ainda responde e avisa."""
-    import aid_api.core.db as db
-    from aid_api.orgs.repo import MeRepository
+    import soren_api.core.db as db
+    from soren_api.orgs.repo import MeRepository
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     first, _ = tenants
     async with engine.begin() as connection:
         await connection.execute(
-            text("update doctor.tenants set require_mfa = true where id = :i"), {"i": first}
+            text("update soren.tenants set require_mfa = true where id = :i"), {"i": first}
         )
     with pytest.raises(ApiError) as refused:
         await IntegrationRepository().list(claims_for(first, user), include_archived=False)
@@ -1296,7 +1294,7 @@ async def test_conexao_reaproveitada_nao_leva_papel_nem_claims_do_pedido_anterio
     tenants: tuple[str, str], user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Com DB_POOL_SIZE (Railway), a mesma conexão atende pedidos de pessoas diferentes."""
-    from aid_db import supavisor_engine
+    from soren_db import supavisor_engine
 
     assert URL is not None
     monkeypatch.setenv("DB_POOL_SIZE", "1")

@@ -1,4 +1,4 @@
-from aid_api.dashboard.service import change, error_rate
+from soren_api.dashboard.service import change, error_rate
 
 
 def test_taxa_de_erro_sem_execucoes_nao_e_zero() -> None:

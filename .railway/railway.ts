@@ -1,12 +1,12 @@
-// Integration AI Doctor no Railway (ADR-0024), a única infraestrutura: a API, um serviço por
-// worker, o agendador e o RabbitMQ com volume. O app é o site da JayV (`/doctor`, ADR-0023).
+// Soren no Railway (ADR-0024), a única infraestrutura: a API, um serviço por
+// worker, o agendador e o RabbitMQ com volume. O app é o site da Soren (`/app`, ADR-0023).
 //
 // Aplicar: `railway config plan` e `railway config apply` (docs/operations/railway.md). Os
 // segredos e as URLs ficam nas variáveis compartilhadas do projeto (`ctx.shared.*`), definidas
 // uma vez no painel; este arquivo só as liga aos serviços.
 import { defineRailway, github, image, service, volume, type VariableValue } from "railway/iac";
 
-const REPO = "JayV-Coder/jayv-doctor";
+const REPO = "Soren-Team/backend";
 // Todo ambiente (production, development…) sobe a `main`: o nome do ambiente não é uma branch.
 const BRANCH = "main";
 const DOCKERFILE = "infrastructure/docker/python.Dockerfile";
@@ -37,12 +37,12 @@ export default defineRailway((ctx, project) => {
     volumeMounts: { "/var/lib/rabbitmq": rabbitData },
     deploy: { restartPolicyType: "ALWAYS" },
     env: {
-      RABBITMQ_DEFAULT_USER: "aid",
+      RABBITMQ_DEFAULT_USER: "soren",
       RABBITMQ_DEFAULT_PASS: shared("RABBITMQ_PASSWORD"),
       // O nome do nó entra no caminho dos dados: fixo, o volume serve a cada novo deploy.
       RABBITMQ_NODENAME: "rabbit@localhost",
       // Só na rede privada: nenhum domínio público nem proxy TCP.
-      AMQP_URL: "amqp://aid:${{RABBITMQ_DEFAULT_PASS}}@${{RAILWAY_PRIVATE_DOMAIN}}:5672",
+      AMQP_URL: "amqp://soren:${{RABBITMQ_DEFAULT_PASS}}@${{RAILWAY_PRIVATE_DOMAIN}}:5672",
     },
   });
 
@@ -72,13 +72,13 @@ export default defineRailway((ctx, project) => {
 
   // O Railway não tem região na América do Sul e o banco fica em São Paulo: quem usa o banco
   // guarda 5 conexões, em vez de abrir uma por transação. 7 serviços × 5 = 35 clientes fixos do
-  // Supavisor, dentro da fatia do Doctor (docs/operations/capacity.md).
+  // Supavisor, dentro da fatia do Soren (docs/operations/capacity.md).
   const DB_POOL_SIZE = "5";
 
   const worker = (name: string, env: Env = {}) =>
     python(`worker-${name}`, {
-      PACKAGE: "aid-worker",
-      APP: "aid_worker.main:app",
+      PACKAGE: "soren-worker",
+      APP: "soren_worker.main:app",
       WORKER_NAME: name,
       AMQP_URL: rabbitmq.env.AMQP_URL,
       SUPABASE_DB_URL: shared("SUPABASE_DB_URL"),
@@ -88,27 +88,27 @@ export default defineRailway((ctx, project) => {
     });
 
   const api = python("api", {
-    PACKAGE: "aid-api",
-    APP: "aid_api.main:app",
+    PACKAGE: "soren-api",
+    APP: "soren_api.main:app",
     SUPABASE_DB_URL: shared("SUPABASE_DB_URL"),
     DB_POOL_SIZE,
     SUPABASE_URL: shared("SUPABASE_URL"),
     SUPABASE_JWT_ISSUER: "${{shared.SUPABASE_URL}}/auth/v1",
     SUPABASE_PUBLISHABLE_KEY: shared("SUPABASE_PUBLISHABLE_KEY"),
     APP_URL: shared("APP_URL"),
-    AID_PUBLIC_API_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
+    SOREN_PUBLIC_API_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
     HMAC_MASTER_KEY: shared("HMAC_MASTER_KEY"),
     SMTP_URL: shared("SMTP_URL"),
     MAIL_FROM: shared("MAIL_FROM"),
     VOYAGE_API_KEY: shared("VOYAGE_API_KEY"),
-    AID_VAPID_PUBLIC_KEY: shared("VAPID_PUBLIC_KEY"),
-    AID_ATLASSIAN_CLIENT_ID: shared("ATLASSIAN_CLIENT_ID"),
-    AID_ATLASSIAN_CLIENT_SECRET: shared("ATLASSIAN_CLIENT_SECRET"),
-    AID_ATLASSIAN_REDIRECT_URI: "${{shared.APP_URL}}/doctor/tickets/jira",
-    AID_AGENT_CA_KEY: shared("AGENT_CA_KEY"),
-    AID_AGENT_CA_CERT: shared("AGENT_CA_CERT"),
+    SOREN_VAPID_PUBLIC_KEY: shared("VAPID_PUBLIC_KEY"),
+    SOREN_ATLASSIAN_CLIENT_ID: shared("ATLASSIAN_CLIENT_ID"),
+    SOREN_ATLASSIAN_CLIENT_SECRET: shared("ATLASSIAN_CLIENT_SECRET"),
+    SOREN_ATLASSIAN_REDIRECT_URI: "${{shared.APP_URL}}/app/tickets/jira",
+    SOREN_AGENT_CA_KEY: shared("AGENT_CA_KEY"),
+    SOREN_AGENT_CA_CERT: shared("AGENT_CA_CERT"),
     // Atrás do proxy de borda do Railway: um proxy só antes da API.
-    AID_TRUSTED_PROXY_HOPS: "1",
+    SOREN_TRUSTED_PROXY_HOPS: "1",
     RATE_LIMIT_PER_MINUTE: "120",
   });
 
@@ -125,19 +125,19 @@ export default defineRailway((ctx, project) => {
       SUPABASE_SERVICE_ROLE_KEY: shared("SUPABASE_SERVICE_ROLE_KEY"),
       SMTP_URL: shared("SMTP_URL"),
       MAIL_FROM: shared("MAIL_FROM"),
-      AID_LLM_ROUTING: shared("LLM_ROUTING"),
-      AID_LLM_PRICES: shared("LLM_PRICES"),
+      SOREN_LLM_ROUTING: shared("LLM_ROUTING"),
+      SOREN_LLM_PRICES: shared("LLM_PRICES"),
     }),
     worker("connectors"),
     worker("notifier", {
       APP_URL: shared("APP_URL"),
-      AID_PUBLIC_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
+      SOREN_PUBLIC_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
       SMTP_URL: shared("SMTP_URL"),
       MAIL_FROM: shared("MAIL_FROM"),
-      AID_VAPID_PRIVATE_KEY: shared("VAPID_PRIVATE_KEY"),
-      AID_VAPID_SUBJECT: shared("VAPID_SUBJECT"),
-      AID_ATLASSIAN_CLIENT_ID: shared("ATLASSIAN_CLIENT_ID"),
-      AID_ATLASSIAN_CLIENT_SECRET: shared("ATLASSIAN_CLIENT_SECRET"),
+      SOREN_VAPID_PRIVATE_KEY: shared("VAPID_PRIVATE_KEY"),
+      SOREN_VAPID_SUBJECT: shared("VAPID_SUBJECT"),
+      SOREN_ATLASSIAN_CLIENT_ID: shared("ATLASSIAN_CLIENT_ID"),
+      SOREN_ATLASSIAN_CLIENT_SECRET: shared("ATLASSIAN_CLIENT_SECRET"),
       // SSO (#48): sem os dois, a conexão SAML fica `pending_platform`.
       SUPABASE_ACCESS_TOKEN: shared("SUPABASE_ACCESS_TOKEN"),
       SUPABASE_PROJECT_REF: shared("SUPABASE_PROJECT_REF"),
@@ -149,14 +149,14 @@ export default defineRailway((ctx, project) => {
   const scheduler = python(
     "scheduler",
     {
-      PACKAGE: "aid-worker",
-      APP: "aid_worker.main:app",
-      AID_WORKER_URL: "http://worker-{worker}.railway.internal:8080",
+      PACKAGE: "soren-worker",
+      APP: "soren_worker.main:app",
+      SOREN_WORKER_URL: "http://worker-{worker}.railway.internal:8080",
     },
-    { start: "python -m aid_worker.scheduler", healthcheck: false },
+    { start: "python -m soren_worker.scheduler", healthcheck: false },
   );
 
-  return project("integration-ai-doctor", {
+  return project("soren", {
     resources: [rabbitData, rabbitmq, api, ...workers, scheduler],
   });
 });

@@ -1,5 +1,5 @@
 [project]
-name = "aid-security"
+name = "soren-security"
 version = "0.1.0"
 description = "Sanitização de segredos e dados pessoais e HMAC de Referências de negócio"
 requires-python = ">=3.12,<3.13"

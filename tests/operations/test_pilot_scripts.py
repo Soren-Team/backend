@@ -73,21 +73,21 @@ async def test_relatorio_do_piloto_contra_o_banco() -> None:
         async with engine.begin() as connection:
             for sql in (
                 "insert into public.organizations (id, name, slug) values (:t, 'Piloto', :s)",
-                "insert into doctor.tenants (id, mttr_baseline_minutes) values (:t, 120)",
-                "insert into doctor.integrations (id, tenant_id, name, source_system,"
+                "insert into soren.tenants (id, mttr_baseline_minutes) values (:t, 120)",
+                "insert into soren.integrations (id, tenant_id, name, source_system,"
                 " target_system, environment) values (:g, :t, 'Pedidos', 'salesforce', 'sap',"
                 " 'prd')",
-                "insert into doctor.incidents (id, tenant_id, integration_id, title, category,"
+                "insert into soren.incidents (id, tenant_id, integration_id, title, category,"
                 " severity, rule_code, rule_version, first_seen_at, last_seen_at,"
                 " execution_count, status, resolved_at, resolution_note) values (:i, :t, :g,"
                 " 'Timeout', 'TIMEOUT', 'high', 'INT-003', '2026.10.1',"
                 " cast(:at as timestamptz) - interval '30 min',"
                 " :at, 1, 'resolved', :at, 'ok')",
-                "insert into doctor.diagnoses (id, tenant_id, incident_id, version, status,"
+                "insert into soren.diagnoses (id, tenant_id, incident_id, version, status,"
                 " stage, requested_mode, mode, processing_key, classification, published_at)"
                 " values (:d, :t, :i, 1, 'published', 'done', 'rules_only', 'rules_only', :k,"
                 " 'TIMEOUT', :at)",
-                "insert into doctor.diagnosis_feedback (tenant_id, diagnosis_id, verdict,"
+                "insert into soren.diagnosis_feedback (tenant_id, diagnosis_id, verdict,"
                 " time_to_review_s) values (:t, :d, 'accepted', 600)",
             ):
                 await connection.execute(
@@ -115,9 +115,7 @@ async def test_relatorio_do_piloto_contra_o_banco() -> None:
         assert found["review_times"] == [600.0]
     finally:
         async with engine.begin() as connection:
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

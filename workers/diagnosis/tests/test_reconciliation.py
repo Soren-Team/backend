@@ -8,8 +8,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from aid_correlation_worker.close import reconcile_due
-from aid_diagnosis_worker.evaluate import evaluate_execution
+from soren_correlation_worker.close import reconcile_due
+from soren_diagnosis_worker.evaluate import evaluate_execution
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -29,7 +29,7 @@ async def scenario(
     mapping, execution = str(uuid4()), str(uuid4())
     await run(
         engine,
-        "insert into doctor.correlation_mappings (id, tenant_id, integration_id, name, keys,"
+        "insert into soren.correlation_mappings (id, tenant_id, integration_id, name, keys,"
         " reconcile) values (:m, :t, :i, 'Pedido', cast(:k as jsonb), true)",
         m=mapping,
         t=ids["tenant"],
@@ -38,7 +38,7 @@ async def scenario(
     )
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, 'success', :a, :b, 2, now())",
         x=execution,
         t=ids["tenant"],
@@ -50,7 +50,7 @@ async def scenario(
     for provider, second in steps:
         await run(
             engine,
-            "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+            "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
             " source, operation, severity, dedup_key, execution_ref, correlated_by, cross_keys)"
             " values (:id, :t, :i, :at, '1.0', cast(:s as jsonb), 'op', 'INFO', :d, :x,"
             " 'cross_system', cast(:k as text[]))",
@@ -69,7 +69,7 @@ async def scenario(
 async def codes(engine: AsyncEngine, execution: str) -> list[str]:
     async with engine.begin() as connection:
         found = await connection.execute(
-            text("select rule_code from doctor.rule_matches where execution_id = cast(:x as uuid)"),
+            text("select rule_code from soren.rule_matches where execution_id = cast(:x as uuid)"),
             {"x": execution},
         )
         return [row[0] for row in found]
@@ -102,7 +102,7 @@ async def test_dentro_da_janela_do_mapa_o_destino_ainda_pode_chegar(
     recent = datetime.now(UTC) - timedelta(minutes=10)
     async with engine.begin() as connection:
         await connection.execute(
-            text("select doctor.ensure_event_partition(cast(:d as date))"), {"d": recent.date()}
+            text("select soren.ensure_event_partition(cast(:d as date))"), {"d": recent.date()}
         )
     execution = await scenario(engine, tenant, reached_sap=False, at=recent)
     assert await evaluate_execution(engine, {"execution_id": execution}) is None
@@ -119,7 +119,7 @@ async def test_varredura_pede_a_reavaliacao_uma_vez_depois_da_janela(
     async with engine.begin() as connection:
         queued = await connection.scalar(
             text(
-                "select count(*) from doctor.outbox_messages where topic = 'rules.evaluate'"
+                "select count(*) from soren.outbox_messages where topic = 'rules.evaluate'"
                 " and payload ->> 'execution_id' = :x"
             ),
             {"x": execution},

@@ -1,6 +1,6 @@
 # Guia do usuário
 
-O Integration AI Doctor acompanha as integrações entre SAP, Salesforce e GCP. Ele agrupa as falhas em **Incidentes** e propõe um **Diagnóstico**: a causa provável, as Evidências que a sustentam e as Recomendações. **A decisão é sempre de uma pessoa:** o Doctor não altera nenhum sistema do cliente.
+O Soren acompanha as integrações entre SAP, Salesforce e GCP. Ele agrupa as falhas em **Incidentes** e propõe um **Diagnóstico**: a causa provável, as Evidências que a sustentam e as Recomendações. **A decisão é sempre de uma pessoa:** o Soren não altera nenhum sistema do cliente.
 
 1. [Primeiros passos](primeiros-passos.md): conta, Organização, membros e a primeira Integração.
 2. [Conector GCP](conector-gcp.md) e [Conector Salesforce](conector-salesforce.md): coleta automática.

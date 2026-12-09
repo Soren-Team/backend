@@ -2,23 +2,23 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.idempotency import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.idempotency import (
     IdempotencySession,
     IdempotencyStore,
     Stored,
     get_idempotency_store,
 )
-from aid_api.diagnoses.repo import DiagnosisRepository, get_diagnosis_repository
-from aid_api.diagnoses.router import processing_key
-from aid_api.diagnoses.schemas import (
+from soren_api.diagnoses.repo import DiagnosisRepository, get_diagnosis_repository
+from soren_api.diagnoses.router import processing_key
+from soren_api.diagnoses.schemas import (
     DiagnosisDetail,
     DiagnosisQueued,
     DiagnosisRequest,
     DiagnosisSettings,
 )
-from aid_api.main import create_app
-from fastapi.testclient import TestClient
+from soren_api.main import create_app
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 INCIDENT = "00000000-0000-4000-8000-0000000005a1"

@@ -4,10 +4,10 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from aid_contracts.events import validate_event
-from aid_ingestion.cleaning import EventSanitizer
-from aid_ingestion.mapping import to_event
-from aid_ingestion.sap import enrich, parse
+from soren_contracts.events import validate_event
+from soren_ingestion.cleaning import EventSanitizer
+from soren_ingestion.mapping import to_event
+from soren_ingestion.sap import enrich, parse
 
 INTEGRATION = "00000000-0000-4000-8000-0000000001a1"
 TENANT = "00000000-0000-4000-8000-00000000ac01"

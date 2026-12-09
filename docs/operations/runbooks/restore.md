@@ -1,21 +1,21 @@
 # Recuperação: banco (PITR) e arquivos do Storage
 
-Runbook do ticket #33. Vale para o Doctor no projeto Supabase compartilhado com o jayv-coder (ADR-0009): **restaurar o projeto inteiro também volta os dados do jayv-coder**. Por isso, a recuperação do Doctor é sempre para um **projeto novo**, de onde se copia o schema `doctor`.
+Runbook do ticket #33. Vale para o Soren (ADR-0028): a recuperação é sempre para um **projeto novo**, de onde se copia o schema `soren`.
 
 ## Objetivos
 
 | | Meta | Como |
 |---|---|---|
 | **RPO do banco** | ≤ 2 min | PITR do Supabase (WAL contínuo) |
-| **RTO do banco** | ≤ 4 h | restaurar em projeto novo + copiar o schema `doctor` |
+| **RTO do banco** | ≤ 4 h | restaurar em projeto novo + copiar o schema `soren` |
 | **RPO dos arquivos** | ≤ 1 h | espelho no GCS (`<projeto>-storage-backup`), de hora em hora |
-| **RTO dos arquivos** | ≤ 2 h | cópia de volta do GCS para os buckets `doctor-*` |
+| **RTO dos arquivos** | ≤ 2 h | cópia de volta do GCS para os buckets `soren-*` |
 
 Os valores medidos no drill ficam no [registro](#registro-dos-drills).
 
 ## Pré-requisitos
 
-- PITR habilitado no projeto de produção (add-on pago; decisão conjunta com o jayv-coder).
+- PITR habilitado no projeto de produção (add-on pago).
 - Acesso de Owner ao projeto Supabase e `roles/storage.objectViewer` no bucket de backup.
 - `SUPABASE_DB_URL` de origem e de destino como variáveis de ambiente, nunca coladas em chat ou ticket.
 
@@ -32,23 +32,23 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
    SUPABASE_DB_URL=$RESTAURADO uv run python scripts/db_fingerprint.py take --until "$T" > restaurado.json
    uv run python scripts/db_fingerprint.py compare origem.json restaurado.json   # "íntegro" ou as diferenças
    ```
-   A comparação usa a contagem de cada tabela do schema `doctor` até `T` (por `created_at`, ou `ingested_at` nos Eventos) e o md5 de uma amostra de 1.000 linhas. Ficam fora as filas e os agregados cujas linhas saem depois de criadas (outbox, idempotência, deltas de uso, agregado do Dashboard, contadores) e, com `--until`, as tabelas sem coluna de data. Uma linha alterada depois de `T` aparece como "amostra diferente": confira se a alteração é posterior ao ponto antes de tratar como falha.
+   A comparação usa a contagem de cada tabela do schema `soren` até `T` (por `created_at`, ou `ingested_at` nos Eventos) e o md5 de uma amostra de 1.000 linhas. Ficam fora as filas e os agregados cujas linhas saem depois de criadas (outbox, idempotência, deltas de uso, agregado do Dashboard, contadores) e, com `--until`, as tabelas sem coluna de data. Uma linha alterada depois de `T` aparece como "amostra diferente": confira se a alteração é posterior ao ponto antes de tratar como falha.
 5. **Arquivos:** copie uma pasta de Organização do bucket de backup para um bucket temporário e confira o sha256 de uma amostra contra o original.
 6. **Meça e registre** RTO (do passo 3 até o passo 4 íntegro) e RPO (`T` menos o último dado presente no restaurado) no registro abaixo.
 7. **Apague o projeto restaurado** e o bucket temporário: eles têm dados de clientes.
 
 ## Recuperação de verdade
 
-1. **Declare o incidente** e congele as escritas do Doctor: agendador pausado (relay, Conectores, retenção, backup) e a API sem instâncias. O jayv-coder continua no ar.
+1. **Declare o incidente** e congele as escritas do Soren: agendador pausado (relay, Conectores, retenção, backup) e a API sem instâncias.
 2. Siga os passos 1 a 4 do drill, com `T` logo antes do problema.
-3. **Copie o schema `doctor`** do projeto restaurado para o de produção:
+3. **Copie o schema `soren`** do projeto restaurado para o de produção:
    ```bash
-   pg_dump "$RESTAURADO" --schema=doctor --data-only --disable-triggers -Fc -f doctor.dump
-   # no projeto de produção, numa janela combinada: esvazie as tabelas do doctor e restaure
-   pg_restore -d "$PRODUCAO" --data-only --disable-triggers doctor.dump
+   pg_dump "$RESTAURADO" --schema=soren --data-only --disable-triggers -Fc -f soren.dump
+   # no projeto de produção: esvazie as tabelas do soren e restaure
+   pg_restore -d "$PRODUCAO" --data-only --disable-triggers soren.dump
    ```
-   Nunca `supabase db push` nem `drop schema public`: o `public` é do jayv-coder.
-4. **Arquivos:** copie do espelho para os buckets `doctor-*` só o que falta. Versões antigas ficam 7 dias, e o que a LGPD mandou apagar depois de `T` **não volta**: refaça as exclusões do período pela Trilha de auditoria (`subject.erased`, `tenant.deleted`).
+   Nunca `supabase db push` nem `drop schema public`: o `public` guarda contas, perfis e Organizações.
+4. **Arquivos:** copie do espelho para os buckets `soren-*` só o que falta. Versões antigas ficam 7 dias, e o que a LGPD mandou apagar depois de `T` **não volta**: refaça as exclusões do período pela Trilha de auditoria (`subject.erased`, `tenant.deleted`).
 5. Rode `scripts/db_fingerprint.py compare` entre o restaurado e a produção, retome os jobs e a API, e acompanhe a outbox até ela esvaziar.
 
 ## Registro dos drills

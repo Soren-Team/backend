@@ -48,7 +48,7 @@ jobs:
     name: Integração (Supabase local)
     runs-on: ubuntu-latest
     steps:
-      # As migrações vêm do submódulo JayV-Coder/supabase (ADR-0022): só este job e o do banco
+      # As migrações vêm do submódulo Soren-Team/supabase (ADR-0022): só este job e o do banco
       # sobem o Supabase local.
       - uses: actions/checkout@v5
         with:
@@ -67,7 +67,7 @@ jobs:
       - name: RabbitMQ
         run: |
           # Usuário próprio: o `guest` só entra pelo loopback do contêiner.
-          docker run -d --name rabbitmq -p 5672:5672 -e RABBITMQ_DEFAULT_USER=aid -e RABBITMQ_DEFAULT_PASS=aid rabbitmq:4.1-alpine
+          docker run -d --name rabbitmq -p 5672:5672 -e RABBITMQ_DEFAULT_USER=soren -e RABBITMQ_DEFAULT_PASS=soren rabbitmq:4.1-alpine
           # Como `rabbitmq`: como root, o CLI criaria o .erlang.cookie antes do servidor e o boot falharia.
           for _ in $(seq 1 60); do docker exec -u rabbitmq rabbitmq rabbitmq-diagnostics -q check_port_connectivity && exit 0; sleep 2; done
           docker logs rabbitmq; exit 1
@@ -75,7 +75,7 @@ jobs:
         env:
           INTEGRATION_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           SUPABASE_URL: http://127.0.0.1:54321
-          AMQP_TEST_URL: amqp://aid:aid@127.0.0.1:5672/
+          AMQP_TEST_URL: amqp://soren:soren@127.0.0.1:5672/
         run: |
           SUPABASE_SERVICE_ROLE_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" uv run pytest \
             apps/api/tests/test_api_integration.py \
@@ -105,10 +105,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - { package: aid-api, app: "aid_api.main:app", system: "" }
+          - { package: soren-api, app: "soren_api.main:app", system: "" }
           - {
-              package: aid-worker,
-              app: "aid_worker.main:app",
+              package: soren-worker,
+              app: "soren_worker.main:app",
               system: "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core",
             }
     steps:
@@ -123,9 +123,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -f infrastructure/docker/agent.Dockerfile -t aid-agent .
+      - run: docker build -f infrastructure/docker/agent.Dockerfile -t soren-agent .
       - name: Sem porta exposta
-        run: test "$(docker image inspect aid-agent --format '{{json .Config.ExposedPorts}}')" = "null"
+        run: test "$(docker image inspect soren-agent --format '{{json .Config.ExposedPorts}}')" = "null"
 
   contracts:
     name: Contratos gerados atualizados
@@ -193,7 +193,7 @@ jobs:
       - if: steps.supabase.outputs.present == 'true'
         run: supabase db start
       - if: steps.supabase.outputs.present == 'true'
-        run: supabase db lint --schema doctor --fail-on warning
+        run: supabase db lint --schema soren --fail-on warning
       - if: steps.supabase.outputs.present == 'true'
         run: supabase test db
       - if: steps.supabase.outputs.present != 'true'

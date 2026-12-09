@@ -8,7 +8,7 @@
 |---|---|
 | Finalidade | Encontrar a causa provável de falhas de integração e recomendar ações humanas |
 | Base legal (controlador) | Legítimo interesse ou execução de contrato com o titular, conforme a operação do cliente; o operador segue as instruções |
-| Titulares | Clientes, fornecedores e colaboradores do controlador cujos dados aparecem nos logs; Usuários do Doctor |
+| Titulares | Clientes, fornecedores e colaboradores do controlador cujos dados aparecem nos logs; Usuários do Soren |
 | Categorias | Identificadores e contato que aparecem em logs (nome, e-mail, telefone, CPF/CNPJ, nº de pedido); não se espera dado sensível do art. 5º, II |
 | Volume | Proporcional ao volume de integrações do controlador |
 | Retenção | Configurável por classe, com os padrões do PRD §8 |

@@ -1,17 +1,17 @@
 [project]
-name = "aid-api"
+name = "soren-api"
 version = "0.0.0"
-description = "API FastAPI do Integration AI Doctor"
+description = "API FastAPI do Soren"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-alerts",
-    "aid-observability",
-    "aid-knowledge",
-    "aid-connectors",
-    "aid-contracts",
-    "aid-correlation",
-    "aid-db",
-    "aid-security",
+    "soren-alerts",
+    "soren-observability",
+    "soren-knowledge",
+    "soren-connectors",
+    "soren-contracts",
+    "soren-correlation",
+    "soren-db",
+    "soren-security",
     "fastapi>=0.162",
     "opentelemetry-exporter-gcp-monitoring>=1.9.0a0",
     "opentelemetry-exporter-gcp-trace>=1.9",
@@ -25,14 +25,14 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-aid-alerts = { workspace = true }
-aid-observability = { workspace = true }
-aid-knowledge = { workspace = true }
-aid-connectors = { workspace = true }
-aid-contracts = { workspace = true }
-aid-correlation = { workspace = true }
-aid-db = { workspace = true }
-aid-security = { workspace = true }
+soren-alerts = { workspace = true }
+soren-observability = { workspace = true }
+soren-knowledge = { workspace = true }
+soren-connectors = { workspace = true }
+soren-contracts = { workspace = true }
+soren-correlation = { workspace = true }
+soren-db = { workspace = true }
+soren-security = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

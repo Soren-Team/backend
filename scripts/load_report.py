@@ -108,7 +108,7 @@ async def measure(url: str, run: str, since: datetime, integration: str) -> dict
             for row in await connection.execute(
                 text(
                     "select extract(epoch from ingested_at - timestamp)::float as lag"
-                    " from doctor.events where timestamp >= :since"
+                    " from soren.events where timestamp >= :since"
                     " and attributes ->> 'load_run' = :run"
                 ),
                 {"since": since, "run": run},
@@ -119,7 +119,7 @@ async def measure(url: str, run: str, since: datetime, integration: str) -> dict
             failed = int(
                 await connection.scalar(
                     text(
-                        "select count(*) from doctor.ingestion_batches where created_at >= :since"
+                        "select count(*) from soren.ingestion_batches where created_at >= :since"
                         " and integration_id = cast(:i as uuid) and failed_at is not null"
                     ),
                     {"since": since, "i": integration},
@@ -129,7 +129,7 @@ async def measure(url: str, run: str, since: datetime, integration: str) -> dict
             pending = failed + int(
                 await connection.scalar(
                     text(
-                        "select count(*) from doctor.ingestion_batches where created_at >= :since"
+                        "select count(*) from soren.ingestion_batches where created_at >= :since"
                         " and integration_id = cast(:i as uuid)"
                         " and processed_at is null and failed_at is null"
                     ),
@@ -142,8 +142,8 @@ async def measure(url: str, run: str, since: datetime, integration: str) -> dict
             for row in await connection.execute(
                 text(
                     "select status, extract(epoch from published_at - created_at)::float as took"
-                    " from doctor.diagnoses d where d.created_at >= :since"
-                    " and d.tenant_id = (select g.tenant_id from doctor.integrations g"
+                    " from soren.diagnoses d where d.created_at >= :since"
+                    " and d.tenant_id = (select g.tenant_id from soren.integrations g"
                     "   where g.id = cast(:i as uuid))"
                 ),
                 {"since": since, "i": integration},

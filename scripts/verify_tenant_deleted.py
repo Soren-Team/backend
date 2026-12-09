@@ -1,5 +1,5 @@
-"""Comprova a exclusão total de uma Organização (ticket #29): nenhuma tabela do schema doctor
-(fora o comprovante), nenhum objeto dos buckets do Doctor e nenhum segredo de Conector órfão no
+"""Comprova a exclusão total de uma Organização (ticket #29): nenhuma tabela do schema soren
+(fora o comprovante), nenhum objeto dos buckets do Soren e nenhum segredo de Conector órfão no
 Vault guarda o tenant_id. Sai com código 1 e a lista do que sobrou, se houver.
 
 Uso: SUPABASE_DB_URL=... uv run python scripts/verify_tenant_deleted.py <tenant_id>
@@ -26,7 +26,7 @@ async def leftovers(url: str, tenant: str) -> list[str]:
                 await connection.execute(
                     text(
                         "select c.relname from pg_class c"
-                        " where c.relnamespace = 'doctor'::regnamespace"
+                        " where c.relnamespace = 'soren'::regnamespace"
                         " and c.relkind in ('r', 'p') and not c.relispartition"
                         " and c.relname <> 'deletion_receipts' and exists (select 1"
                         " from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id')"
@@ -36,19 +36,19 @@ async def leftovers(url: str, tenant: str) -> list[str]:
             ).scalars()
             for table in list(tables):
                 count = await connection.scalar(
-                    text(f"select count(*) from doctor.{table} where tenant_id = cast(:t as uuid)"),
+                    text(f"select count(*) from soren.{table} where tenant_id = cast(:t as uuid)"),
                     {"t": tenant},
                 )
                 if count:
-                    found.append(f"doctor.{table}: {count}")
+                    found.append(f"soren.{table}: {count}")
             if await connection.scalar(
-                text("select count(*) from doctor.tenants where id = cast(:t as uuid)"),
+                text("select count(*) from soren.tenants where id = cast(:t as uuid)"),
                 {"t": tenant},
             ):
-                found.append("doctor.tenants: 1")
+                found.append("soren.tenants: 1")
             objects = await connection.scalar(
                 text(
-                    "select count(*) from storage.objects where bucket_id like 'doctor-%'"
+                    "select count(*) from storage.objects where bucket_id like 'soren-%'"
                     " and name like :prefix"
                 ),
                 {"prefix": f"{tenant}/%"},
@@ -59,11 +59,11 @@ async def leftovers(url: str, tenant: str) -> list[str]:
             secrets = await connection.scalar(
                 text(
                     "select count(*) from vault.secrets s where s.name in (select"
-                    " 'doctor/connector/' || jsonb_array_elements_text(r.removed -> 'connectors')"
-                    " from doctor.deletion_receipts r where r.tenant_id = cast(:t as uuid)"
-                    " union all select 'doctor/channel/'"
+                    " 'soren/connector/' || jsonb_array_elements_text(r.removed -> 'connectors')"
+                    " from soren.deletion_receipts r where r.tenant_id = cast(:t as uuid)"
+                    " union all select 'soren/channel/'"
                     " || jsonb_array_elements_text(coalesce(r.removed -> 'notification_channels',"
-                    " '[]')) from doctor.deletion_receipts r where r.tenant_id = cast(:t as uuid))"
+                    " '[]')) from soren.deletion_receipts r where r.tenant_id = cast(:t as uuid))"
                 ),
                 {"t": tenant},
             )

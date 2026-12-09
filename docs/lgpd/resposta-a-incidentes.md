@@ -2,7 +2,7 @@
 
 ## Papéis
 
-- **Responsável pelo incidente:** quem estiver de plantão no Doctor; aciona o encarregado (DPO) e o responsável técnico.
+- **Responsável pelo incidente:** quem estiver de plantão no Soren; aciona o encarregado (DPO) e o responsável técnico.
 - **Encarregado (DPO):** decide a comunicação à ANPD e aos controladores.
 
 ## Passos
@@ -18,7 +18,7 @@
 
 | Quem | Como |
 |---|---|
-| Plantão do Doctor | [canal de plantão] |
+| Plantão do Soren | [canal de plantão] |
 | Encarregado (DPO) | [e-mail do encarregado] |
 | Supabase | Suporte do plano contratado |
 | Google Cloud | Suporte do projeto |

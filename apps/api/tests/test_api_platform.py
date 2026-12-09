@@ -6,25 +6,25 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, TokenVerifier, get_claims, get_verifier
-from aid_api.core.idempotency import (
-    IdempotencySession,
-    IdempotencyStore,
-    Stored,
-    get_idempotency_store,
-)
-from aid_api.core.rate_limit import TokenBucketLimiter, get_limiter
-from aid_api.core.telemetry import annotate_span
-from aid_api.health.router import get_readiness
-from aid_api.main import create_app
-from aid_api.orgs.mailer import Mailer, get_mailer
-from aid_api.orgs.repo import MemberRepository, get_member_repository, translate
-from aid_api.orgs.schemas import Invitation
 from fastapi.testclient import TestClient
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from soren_api.core.auth import Claims, TokenVerifier, get_claims, get_verifier
+from soren_api.core.idempotency import (
+    IdempotencySession,
+    IdempotencyStore,
+    Stored,
+    get_idempotency_store,
+)
+from soren_api.core.rate_limit import TokenBucketLimiter, get_limiter
+from soren_api.core.telemetry import annotate_span
+from soren_api.health.router import get_readiness
+from soren_api.main import create_app
+from soren_api.orgs.mailer import Mailer, get_mailer
+from soren_api.orgs.repo import MemberRepository, get_member_repository, translate
+from soren_api.orgs.schemas import Invitation
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"

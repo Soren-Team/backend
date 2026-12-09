@@ -13,7 +13,7 @@ Um lock por Integração (`pg_advisory_xact_lock`) serializa mensagens da mesma 
 
 ## Correlação entre sistemas (ticket #40)
 
-Um pedido criado no Salesforce, processado no worker e com timeout no SAP tem um id forte diferente em cada sistema. O **Mapa de identificadores** da Integração (`doctor.correlation_mappings`, API em [docs/api/correlation.md](../api/correlation.md)) diz onde cada sistema guarda a mesma chave de negócio e como normalizá-la:
+Um pedido criado no Salesforce, processado no worker e com timeout no SAP tem um id forte diferente em cada sistema. O **Mapa de identificadores** da Integração (`soren.correlation_mappings`, API em [docs/api/correlation.md](../api/correlation.md)) diz onde cada sistema guarda a mesma chave de negócio e como normalizá-la:
 
 ```json
 [
@@ -33,7 +33,7 @@ Um pedido criado no Salesforce, processado no worker e com timeout no SAP tem um
 
 ## Fechamento
 
-O agendador chama `POST /close` a cada minuto (`aid-correlation-close`). Execução sem mudança há 5 min fecha:
+O agendador chama `POST /close` a cada minuto (`soren-correlation-close`). Execução sem mudança há 5 min fecha:
 
 | Situação | Status final |
 |---|---|
@@ -45,4 +45,4 @@ Cada Execução fechada põe `rules.evaluate` (`execution_id`, `integration_id`)
 
 ## Agregado do Dashboard
 
-O agendador chama `POST /stats` a cada 10 min (`aid-dashboard-stats`): `doctor.refresh_execution_stats` drena a fila de horas que os triggers anotaram e as recalcula (`docs/api/dashboard.md`).
+O agendador chama `POST /stats` a cada 10 min (`soren-dashboard-stats`): `soren.refresh_execution_stats` drena a fila de horas que os triggers anotaram e as recalcula (`docs/api/dashboard.md`).

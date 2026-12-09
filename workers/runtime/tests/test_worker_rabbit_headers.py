@@ -4,7 +4,7 @@ cabeçalhos do broker nem o da tentativa."""
 from types import SimpleNamespace
 from typing import Any, cast
 
-from aid_worker.rabbit import attributes_of
+from soren_worker.rabbit import attributes_of
 
 
 def message(headers: dict[str, Any]) -> Any:
@@ -16,9 +16,9 @@ def test_so_os_atributos_da_outbox_chegam_ao_handler() -> None:
         "tenant_id": "t",
         "outbox_id": "7",
         "traceparent": b"00-abc",
-        "x-aid-attempt": 2,
+        "x-soren-attempt": 2,
         "x-first-death-reason": "expired",
-        "x-death": [{"queue": "aid.retry.10s"}],
+        "x-death": [{"queue": "soren.retry.10s"}],
         "x-delivery-count": 1,
     }
     assert attributes_of(message(headers)) == {

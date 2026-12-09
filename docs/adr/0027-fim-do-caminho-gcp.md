@@ -11,7 +11,7 @@ O Terraform do GCP (`infrastructure/terraform`), os workflows de deploy no GCP (
 |---|---|
 | Cloud Run para API e workers | um serviço por processo no Railway (`api`, `worker-*`, `scheduler`) |
 | Pub/Sub com assinaturas push | RabbitMQ com volume, uma fila por tópico ([ADR-0024](0024-railway-com-rabbitmq.md)) |
-| Cloud Scheduler | o serviço `scheduler` (`python -m aid_worker.scheduler`) |
+| Cloud Scheduler | o serviço `scheduler` (`python -m soren_worker.scheduler`) |
 | Secret Manager | variáveis compartilhadas do projeto no Railway (`ctx.shared.*`) |
 | Artifact Registry + Workload Identity Federation | build do Dockerfile direto no Railway (`github` source) |
 | Load Balancer, Cloud NAT, Cloud Armor | proxy de borda do Railway |
@@ -24,9 +24,9 @@ A publicação do Soren passa a ser: API, workers, `scheduler` e RabbitMQ sobem 
 
 O GCP deixa de ser a plataforma, mas não some do produto:
 
-- **Conector Google Cloud Logging** (`aid_connectors/gcp`): lê os logs do GCP do cliente. É fonte
+- **Conector Google Cloud Logging** (`soren_connectors/gcp`): lê os logs do GCP do cliente. É fonte
   de dados, não infraestrutura.
-- **Vertex AI** (`aid_diagnosis_engine/llm/vertex.py`): provedor de LLM alternativo em
+- **Vertex AI** (`soren_diagnosis_engine/llm/vertex.py`): provedor de LLM alternativo em
   `southamerica-east1`, para os perfis `br_region` e `dedicated`. Continua lendo `GCP_PROJECT_ID`
   das variáveis compartilhadas do Railway.
 
@@ -37,7 +37,7 @@ documentado em [pendencias.md](../operations/pendencias.md) até ser decidido:
 
 - **Observabilidade (#34):** o tracing já é OTel (`OTEL_ENABLED`) e pode exportar para qualquer
   backend OTel; o exportador atual ainda é o Cloud Trace. As métricas de plataforma
-  (`MonitoringWriter`, `custom.googleapis.com/aid/*`) e o alerta por medida ainda apontam para o
+  (`MonitoringWriter`, `custom.googleapis.com/soren/*`) e o alerta por medida ainda apontam para o
   Cloud Monitoring. Decisão entre a observabilidade do Railway e um OTel externo fica em aberto.
 - **Backup do Storage no GCS (#33):** o job `/backup/storage` (`GcsTarget`) depende do servidor de
   metadados do GCP. Fora do agendador local até existir um destino de objeto fora do GCP.

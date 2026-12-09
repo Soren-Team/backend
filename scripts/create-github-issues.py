@@ -5,7 +5,7 @@ Requer o GitHub CLI autenticado (`gh auth login`) com permissão de escrita no r
 
 Uso:
     python3 scripts/create-github-issues.py --dry-run
-    python3 scripts/create-github-issues.py --repo JayV-Coder/jayv-doctor
+    python3 scripts/create-github-issues.py --repo Soren-Team/backend
 
 O script é idempotente: issues cujo título já existe no repositório são reaproveitadas.
 Referências `{{#NN}}` viram `#<número real>`; se a numeração prevista divergir da real,
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG = ROOT / "docs" / "backlog"
 REF = re.compile(r"\{\{#(\d+)\}\}")
-INDEX_TITLE = "Roadmap — Integration AI Doctor (índice do backlog)"
+INDEX_TITLE = "Roadmap — Soren (índice do backlog)"
 
 LABELS: dict[str, tuple[str, str]] = {
     "feature": ("1D76DB", "Funcionalidade entregável de ponta a ponta"),
@@ -191,7 +191,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--repo", default="JayV-Coder/jayv-doctor")
+    parser.add_argument("--repo", default="Soren-Team/backend")
     parser.add_argument(
         "--dry-run", action="store_true", help="só valida e lista o que seria criado"
     )
@@ -252,7 +252,7 @@ def main() -> None:
 
     # Índice do roadmap.
     lines = [
-        "Índice do backlog do Integration AI Doctor. PRD: "
+        "Índice do backlog do Soren. PRD: "
         f"[`docs/prd.md`](https://github.com/{args.repo}/blob/main/docs/prd.md) · "
         "Mockups: [canvas](https://claude.ai/artifact/KJnu4pFdbtiZgkuayGRpXz)",
     ]

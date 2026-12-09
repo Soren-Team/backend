@@ -6,9 +6,9 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_diagnosis_worker.platform_metrics import cpu_and_disk, parse, push_metrics
-from aid_observability.health import evaluate
-from aid_observability.metrics import MonitoringWriter
+from soren_diagnosis_worker.platform_metrics import cpu_and_disk, parse, push_metrics
+from soren_observability.health import evaluate
+from soren_observability.metrics import MonitoringWriter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -62,7 +62,7 @@ async def test_medidas_do_banco_e_do_supabase_vao_para_o_cloud_monitoring(
 ) -> None:
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.platform_jobs where name = 'supabase_metrics'")
+            text("delete from soren.platform_jobs where name = 'supabase_metrics'")
         )
     sent: list[dict[str, Any]] = []
     reads = iter([scrape(100, 100), scrape(150, 200)])
@@ -77,7 +77,7 @@ async def test_medidas_do_banco_e_do_supabase_vao_para_o_cloud_monitoring(
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        writer = MonitoringWriter("aid-test", client)
+        writer = MonitoringWriter("soren-test", client)
         await push_metrics(engine, writer, client, "https://ref.supabase.co", "chave")
         measures = await push_metrics(engine, writer, client, "https://ref.supabase.co", "chave")
     assert measures["supabase_metrics_up"] == 1
@@ -85,7 +85,7 @@ async def test_medidas_do_banco_e_do_supabase_vao_para_o_cloud_monitoring(
     assert measures["supabase_cpu_utilization"] == pytest.approx(0.6667)
     assert "outbox_lag_seconds" in measures
     names = {series["metric"]["type"] for series in sent[-1]["timeSeries"]}
-    assert "custom.googleapis.com/aid/supabase_cpu_utilization" in names
+    assert "custom.googleapis.com/soren/supabase_cpu_utilization" in names
 
 
 @pytest.mark.skipif(URL is None, reason="sem INTEGRATION_DB_URL")
@@ -100,7 +100,7 @@ async def test_sem_metrics_api_as_medidas_do_banco_saem_assim_mesmo(engine: Asyn
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
         measures = await push_metrics(
-            engine, MonitoringWriter("aid-test", client), client, "https://ref.supabase.co", "x"
+            engine, MonitoringWriter("soren-test", client), client, "https://ref.supabase.co", "x"
         )
     assert measures["supabase_metrics_up"] == 0
     assert "diagnoses_queued" in measures

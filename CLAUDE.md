@@ -1,6 +1,6 @@
-# Integration AI Doctor
+# Soren
 
-SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabase (Postgres, Auth, Storage, Realtime, Vault) + FastAPI/workers no Cloud Run; as telas ficam no site da JayV (JayV-Coder/site, `/doctor`, mobile first; ADR-0023).
+SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabase (Postgres, Auth, Storage, Realtime, Vault) + FastAPI/workers no Railway; as telas ficam no site da Soren (Soren-Team/site, `/app`, mobile first; ADR-0023).
 
 ## Antes de agir
 - **Vocabulário** (Organização, Execução, Incidente, Diagnóstico, Evidência…): [GLOSSARY.md](GLOSSARY.md). Use esses termos em código, UI e issues.
@@ -10,13 +10,13 @@ SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabas
 - **Tabela nova**: siga `supabase/CONVENTIONS.md`.
 
 ## Invariantes
-- O projeto Supabase é compartilhado com o jayv-coder em produção: tudo do Doctor fica no schema `doctor`, e `public` não é alterado ([ADR-0009](docs/adr/0009-doctor-no-projeto-supabase-do-jayv-coder.md)).
+- O projeto Supabase do Soren (`gllbvpxudusuluygmwvp`) é o ambiente de **dev/QA** do time; a produção será um projeto separado, ainda não criado. Tudo do produto fica no schema `soren`, e `public` guarda só o mínimo compartilhado (perfis, Organizações, membros) ([ADR-0028](docs/adr/0028-banco-proprio-no-projeto-supabase-do-soren.md)).
 - O `tenant_id` vem só do JWT (claim do Custom Access Token Hook) ou da identidade do conector; payload externo nunca o define.
 - Toda tabela de tenant: `tenant_id`, `unique (tenant_id, id)`, FKs compostas, RLS e teste de isolamento.
-- A API acessa dados dentro de `tenant_tx(claims)`, com o RLS valendo; `service_role` fica restrita a jobs de plataforma. O site lê direto pelo schema `doctor_read` (ADR-0026); escritas, só pela API.
+- A API acessa dados dentro de `tenant_tx(claims)`, com o RLS valendo; `service_role` fica restrita a jobs de plataforma. O site lê direto pelo schema `soren_read` (ADR-0026); escritas, só pela API.
 - Logs e documentos de clientes chegam ao LLM sanitizados e delimitados como dados não confiáveis; Recomendações são sempre ações humanas.
 - Diagnóstico publicado é imutável; nova análise = nova versão. Toda Evidência aponta para um registro real do mesmo tenant.
 - Confiança é exibida sempre como "heurística".
 
 ## Fluxo de trabalho
-Teste primeiro (`/tdd`), migração em `JayV-Coder/supabase` (`migrations/<versão>_doctor_<nome>.sql`, submódulo em `vendor/supabase`; [ADR-0022](docs/adr/0022-banco-no-repositorio-supabase.md)), tipos regenerados, revisão com `/code-review`.
+Teste primeiro (`/tdd`), migração em `Soren-Team/supabase` (baseline `migrations/20261209120000_baseline.sql` e as seguintes, submódulo em `vendor/supabase`; [ADR-0022](docs/adr/0022-banco-no-repositorio-supabase.md)), tipos regenerados, revisão com `/code-review`.

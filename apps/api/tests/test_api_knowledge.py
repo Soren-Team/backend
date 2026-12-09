@@ -1,16 +1,16 @@
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.core.storage import Storage, get_storage
-from aid_api.knowledge.repo import AiChoice, KnowledgeRepository, get_knowledge_repository
-from aid_api.knowledge.router import get_provider_for
-from aid_api.knowledge.schemas import KnowledgeHit, NewKnowledgeDocument
-from aid_api.main import create_app
-from aid_diagnosis_engine.llm.base import LLMUnavailableError
-from aid_diagnosis_engine.llm.fake import FakeProvider
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.core.storage import Storage, get_storage
+from soren_api.knowledge.repo import AiChoice, KnowledgeRepository, get_knowledge_repository
+from soren_api.knowledge.router import get_provider_for
+from soren_api.knowledge.schemas import KnowledgeHit, NewKnowledgeDocument
+from soren_api.main import create_app
+from soren_diagnosis_engine.llm.base import LLMUnavailableError
+from soren_diagnosis_engine.llm.fake import FakeProvider
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 DOC = "00000000-0000-4000-8000-0000000007a1"
@@ -101,7 +101,7 @@ def test_analyst_envia_e_recebe_url_no_bucket_do_conhecimento() -> None:
         },
     )
     assert response.status_code == 201
-    assert response.json()["upload_url"].startswith("https://storage.test/doctor-knowledge/")
+    assert response.json()["upload_url"].startswith("https://storage.test/soren-knowledge/")
 
 
 @pytest.mark.parametrize(
@@ -133,7 +133,7 @@ def test_remover_apaga_o_arquivo_do_bucket() -> None:
         f"/api/v1/knowledge/documents/{DOC}"
     )
     assert response.status_code == 204
-    assert storage.deleted == [("doctor-knowledge", f"{TENANT_ID}/{DOC}/document.md")]
+    assert storage.deleted == [("soren-knowledge", f"{TENANT_ID}/{DOC}/document.md")]
 
 
 def test_storage_fora_nao_apaga_o_registro() -> None:

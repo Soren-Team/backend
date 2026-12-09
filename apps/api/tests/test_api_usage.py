@@ -1,10 +1,10 @@
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.ingestion.repo import ERRORS as INGESTION
-from aid_api.main import create_app
-from aid_api.usage.repo import UsageRepository, get_usage_repository
-from aid_api.usage.schemas import LlmUsage, ResourceUsage, Usage
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.ingestion.repo import ERRORS as INGESTION
+from soren_api.main import create_app
+from soren_api.usage.repo import UsageRepository, get_usage_repository
+from soren_api.usage.schemas import LlmUsage, ResourceUsage, Usage
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 

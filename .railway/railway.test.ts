@@ -1,5 +1,5 @@
 // O projeto do Railway (ADR-0024) bate com o código: um serviço por worker que consome tópicos
-// (em workers/relay/src/aid_relay/topics.py), os workers chamados pelo agendador, a API e o
+// (em workers/relay/src/soren_relay/topics.py), os workers chamados pelo agendador, a API e o
 // RabbitMQ com volume.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -28,10 +28,10 @@ function literal(service: ServiceNode | undefined, name: string): string | null 
 }
 
 const consumers = [
-  ...read("workers/relay/src/aid_relay/topics.py").matchAll(/"[a-z.]+": \("(\w+)", \d+\)/g),
+  ...read("workers/relay/src/soren_relay/topics.py").matchAll(/"[a-z.]+": \("(\w+)", \d+\)/g),
 ].map((match) => `worker-${match[1] ?? ""}`);
 const scheduled = [
-  ...read("workers/runtime/src/aid_worker/scheduler.py").matchAll(/\("[^"]+", "(\w+)", "\//g),
+  ...read("workers/runtime/src/soren_worker/scheduler.py").matchAll(/\("[^"]+", "(\w+)", "\//g),
 ].map((match) => `worker-${match[1] ?? ""}`);
 
 describe("projeto do Railway", () => {
@@ -52,7 +52,7 @@ describe("projeto do Railway", () => {
         resource: "service.rabbitmq",
       });
       expect(literal(worker, "WORKER_NAME")).toBe(name.replace("worker-", ""));
-      expect(literal(worker, "PACKAGE")).toBe("aid-worker");
+      expect(literal(worker, "PACKAGE")).toBe("soren-worker");
       expect(literal(worker, "PORT")).toBe("8080");
       expect(worker?.deploy?.healthcheckPath).toBe("/healthz");
     }
@@ -60,10 +60,10 @@ describe("projeto do Railway", () => {
 
   it("o agendador chama os workers pelo nome do serviço na rede privada", async () => {
     const scheduler = (await services()).get("scheduler");
-    expect(literal(scheduler, "AID_WORKER_URL")).toBe(
+    expect(literal(scheduler, "SOREN_WORKER_URL")).toBe(
       "http://worker-{worker}.railway.internal:8080",
     );
-    expect(scheduler?.deploy?.startCommand).toBe("python -m aid_worker.scheduler");
+    expect(scheduler?.deploy?.startCommand).toBe("python -m soren_worker.scheduler");
   });
 
   it("o RabbitMQ guarda as filas num volume, com o nome de nó fixo", async () => {

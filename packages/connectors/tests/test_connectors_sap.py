@@ -8,9 +8,9 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_connectors.base import Secret
-from aid_connectors.sap.integration_suite import SapIntegrationSuiteConnector, odata_date
-from aid_connectors.testing import ConnectorContractTests
+from soren_connectors.base import Secret
+from soren_connectors.sap.integration_suite import SapIntegrationSuiteConnector, odata_date
+from soren_connectors.testing import ConnectorContractTests
 
 NOW = datetime(2026, 11, 10, 18, 0, tzinfo=UTC)
 SECRET = json.dumps({"client_id": "sb-cpi-api", "client_secret": "segredo-da-service-key"})
@@ -151,9 +151,9 @@ def test_loopback_na_config_so_com_a_variavel_do_e2e(monkeypatch: pytest.MonkeyP
         "api_url": "http://127.0.0.1:8080",
         "token_url": "http://localhost:9000/oauth/token",
     }
-    monkeypatch.delenv("AID_SAP_ALLOW_LOOPBACK", raising=False)
+    monkeypatch.delenv("SOREN_SAP_ALLOW_LOOPBACK", raising=False)
     assert set(SapIntegrationSuiteConnector().validate_config(local)) == {"api_url", "token_url"}
-    monkeypatch.setenv("AID_SAP_ALLOW_LOOPBACK", "1")
+    monkeypatch.setenv("SOREN_SAP_ALLOW_LOOPBACK", "1")
     assert SapIntegrationSuiteConnector().validate_config(local) == {}
 
 

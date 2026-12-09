@@ -1,29 +1,29 @@
 [project]
-name = "aid-worker"
+name = "soren-worker"
 version = "0.0.0"
 description = "Runtime dos workers acionados pelas filas do RabbitMQ"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-observability",
-    "aid-connector-worker",
-    "aid-correlation-worker",
-    "aid-diagnosis-worker",
-    "aid-ingestion",
-    "aid-notifier",
-    "aid-relay",
+    "soren-observability",
+    "soren-connector-worker",
+    "soren-correlation-worker",
+    "soren-diagnosis-worker",
+    "soren-ingestion",
+    "soren-notifier",
+    "soren-relay",
     "fastapi>=0.162",
     "opentelemetry-exporter-gcp-trace>=1.9",
     "uvicorn>=0.54",
 ]
 
 [tool.uv.sources]
-aid-observability = { workspace = true }
-aid-connector-worker = { workspace = true }
-aid-correlation-worker = { workspace = true }
-aid-diagnosis-worker = { workspace = true }
-aid-ingestion = { workspace = true }
-aid-notifier = { workspace = true }
-aid-relay = { workspace = true }
+soren-observability = { workspace = true }
+soren-connector-worker = { workspace = true }
+soren-correlation-worker = { workspace = true }
+soren-diagnosis-worker = { workspace = true }
+soren-ingestion = { workspace = true }
+soren-notifier = { workspace = true }
+soren-relay = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

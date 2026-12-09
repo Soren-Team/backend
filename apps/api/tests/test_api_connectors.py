@@ -3,12 +3,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from aid_api.connectors.repo import ConnectorRepository, get_connector_repository
-from aid_api.connectors.schemas import Connector, ConnectorChange, ConnectorSync, NewConnector
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.main import create_app
 from fastapi.testclient import TestClient
+from soren_api.connectors.repo import ConnectorRepository, get_connector_repository
+from soren_api.connectors.schemas import Connector, ConnectorChange, ConnectorSync, NewConnector
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.main import create_app
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 INTEGRATION_ID = "00000000-0000-4000-8000-0000000001a1"
@@ -116,7 +116,7 @@ def test_config_invalida_para_o_provedor_vira_422_sem_ecoar_valores() -> None:
 
 
 def test_provedor_sem_conector_neste_ambiente_vira_422(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aid_connectors.registry import REGISTRY
+    from soren_connectors.registry import REGISTRY
 
     monkeypatch.delitem(REGISTRY, "sap")
     response = client().post("/api/v1/connectors", json={**NEW, "provider": "sap"})
@@ -235,14 +235,14 @@ class SpyConnector:
         return {}
 
     async def test_connection(self, secret: Any, config: Any, *, preview: bool = False) -> Any:
-        from aid_connectors.base import TestResult
+        from soren_connectors.base import TestResult
 
         self.previews.append(preview)
         return TestResult(True, "ok")
 
 
 def test_previa_so_no_teste_antes_de_salvar(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aid_api.connectors import service
+    from soren_api.connectors import service
 
     spy = SpyConnector()
     monkeypatch.setattr(service, "implementation", lambda provider: spy)
@@ -253,8 +253,8 @@ def test_previa_so_no_teste_antes_de_salvar(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_teste_do_salesforce_mostra_as_fontes_da_edicao(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aid_api.connectors import service
-    from aid_connectors.base import TestResult
+    from soren_api.connectors import service
+    from soren_connectors.base import TestResult
 
     class EditionWithoutEventMonitoring(SpyConnector):
         async def test_connection(self, secret: Any, config: Any, *, preview: bool = False) -> Any:

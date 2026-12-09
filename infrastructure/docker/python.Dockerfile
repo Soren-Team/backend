@@ -1,6 +1,6 @@
 # Imagem da API e dos workers. Contexto: raiz do repositório.
 #   docker build -f infrastructure/docker/python.Dockerfile \
-#     --build-arg PACKAGE=aid-api --build-arg APP=aid_api.main:app .
+#     --build-arg PACKAGE=soren-api --build-arg APP=soren_api.main:app .
 #   Worker: --build-arg SYSTEM_PACKAGES="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
 #     fonts-dejavu-core" (o PDF do Relatório técnico).
 FROM python:3.12-slim AS build
@@ -38,10 +38,10 @@ RUN if [ -n "$SYSTEM_PACKAGES" ]; then \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 APP=$APP XDG_CACHE_HOME=/tmp/cache
-RUN useradd --system --uid 10001 aid
+RUN useradd --system --uid 10001 soren
 WORKDIR /app
 COPY --from=build /app/.venv .venv
 USER 10001
-# O Cloud Run e o Railway informam a porta em $PORT. HOST=:: escutaria só em IPv6 (o asyncio
+# O Railway informa a porta em $PORT. HOST=:: escutaria só em IPv6 (o asyncio
 # liga o socket com IPV6_V6ONLY); o padrão 0.0.0.0 atende o healthcheck do Railway.
 CMD ["sh", "-c", "exec uvicorn \"$APP\" --host \"${HOST:-0.0.0.0}\" --port \"${PORT:-8080}\""]

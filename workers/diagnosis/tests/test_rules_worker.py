@@ -7,11 +7,11 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from aid_correlation_worker.close import close_idle
-from aid_correlation_worker.correlate import correlate_integration
-from aid_diagnosis_engine.rules import RULES, RULESET_VERSION
-from aid_diagnosis_engine.rules import catalog as catalog_module
-from aid_diagnosis_worker.evaluate import evaluate_execution
+from soren_correlation_worker.close import close_idle
+from soren_correlation_worker.correlate import correlate_integration
+from soren_diagnosis_engine.rules import RULES, RULESET_VERSION
+from soren_diagnosis_engine.rules import catalog as catalog_module
+from soren_diagnosis_worker.evaluate import evaluate_execution
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -38,7 +38,7 @@ async def closed_execution(
     execution = str(uuid4())
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, :s, :at, :at, 1, now())",
         x=execution,
         t=ids["tenant"],
@@ -48,7 +48,7 @@ async def closed_execution(
     )
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, execution_ref, correlated_by)"
         ' values (:id, :t, :i, :at, \'1.0\', \'{"provider": "sap", "service": "PI"}\', \'BAPI\','
         " :sev, :d, cast(:e as jsonb), :x, 'execution_id')",
@@ -68,7 +68,7 @@ async def incidents(engine: AsyncEngine, ids: dict[str, str]) -> list[Any]:
     return await rows(
         engine,
         "select id::text, category, severity, execution_count, title, rule_code, rule_version,"
-        " first_seen_at, last_seen_at from doctor.incidents where tenant_id = :t"
+        " first_seen_at, last_seen_at from soren.incidents where tenant_id = :t"
         " order by first_seen_at",
         t=ids["tenant"],
     )
@@ -90,7 +90,7 @@ async def test_37_execucoes_com_504_em_18_min_abrem_um_incidente_critico(
     assert incident["title"] == "Timeout · Pedidos SF → SAP"
     topics = await rows(
         engine,
-        "select topic, count(*) as n from doctor.outbox_messages where tenant_id = :t"
+        "select topic, count(*) as n from soren.outbox_messages where tenant_id = :t"
         " group by topic order by topic",
         t=tenant["tenant"],
     )
@@ -121,7 +121,7 @@ async def test_mensagem_repetida_nao_duplica(engine: AsyncEngine, tenant: dict[s
     # Regra de severidade alta em produção: sobe para crítica.
     assert incident["severity"] == "critical"
     matches = await rows(
-        engine, "select rule_code from doctor.rule_matches where tenant_id = :t", t=tenant["tenant"]
+        engine, "select rule_code from soren.rule_matches where tenant_id = :t", t=tenant["tenant"]
     )
     assert [m["rule_code"] for m in matches] == ["INT-001"]
 
@@ -141,19 +141,19 @@ async def test_versao_nova_da_regra_nao_mexe_nos_matches_antigos(
     await evaluate_execution(engine, {"execution_id": old})
     await run(
         engine,
-        "insert into doctor.rule_definitions (code, version, category, severity_hint, description)"
+        "insert into soren.rule_definitions (code, version, category, severity_hint, description)"
         " values ('INT-003', '2099.1.0', 'TIMEOUT', 'high', 'teste') on conflict do nothing",
     )
     try:
         newer = tuple(
             type(item)(**{**item.__dict__, "version": "2099.1.0"}) for item in catalog_module.RULES
         )
-        monkeypatch.setattr("aid_diagnosis_engine.rules.RULES", newer[2:3])
+        monkeypatch.setattr("soren_diagnosis_engine.rules.RULES", newer[2:3])
         new = await closed_execution(engine, tenant, T0 + timedelta(minutes=1), TIMEOUT_504)
         await evaluate_execution(engine, {"execution_id": new})
         found = await rows(
             engine,
-            "select execution_id::text as x, rule_version from doctor.rule_matches"
+            "select execution_id::text as x, rule_version from soren.rule_matches"
             " where tenant_id = :t",
             t=tenant["tenant"],
         )
@@ -162,16 +162,14 @@ async def test_versao_nova_da_regra_nao_mexe_nos_matches_antigos(
             (new, "2099.1.0"),
         }
     finally:
-        await run(
-            engine, "delete from doctor.rule_matches where tenant_id = :t", t=tenant["tenant"]
-        )
+        await run(engine, "delete from soren.rule_matches where tenant_id = :t", t=tenant["tenant"])
         await run(
             engine,
-            "delete from doctor.incident_executions where tenant_id = :t",
+            "delete from soren.incident_executions where tenant_id = :t",
             t=tenant["tenant"],
         )
-        await run(engine, "delete from doctor.incidents where tenant_id = :t", t=tenant["tenant"])
-        await run(engine, "delete from doctor.rule_definitions where version = '2099.1.0'")
+        await run(engine, "delete from soren.incidents where tenant_id = :t", t=tenant["tenant"])
+        await run(engine, "delete from soren.rule_definitions where version = '2099.1.0'")
 
 
 @pytest.mark.asyncio
@@ -179,7 +177,7 @@ async def test_catalogo_do_banco_e_o_do_codigo(engine: AsyncEngine) -> None:
     stored = await rows(
         engine,
         "select code, version, category, severity_hint, description"
-        " from doctor.rule_definitions where version = :v order by code",
+        " from soren.rule_definitions where version = :v order by code",
         v=RULESET_VERSION,
     )
     assert [tuple(row.values()) for row in stored] == [
@@ -194,7 +192,7 @@ async def test_de_ponta_a_ponta_eventos_execucao_incidente(
     for offset, error in ((0, None), (1, TIMEOUT_504)):
         await run(
             engine,
-            "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+            "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
             " source, operation, severity, dedup_key, execution_id, error) values (:id, :t, :i,"
             ' :at, \'1.0\', \'{"provider": "sap", "service": "PI"}\', \'BAPI\', :sev, :d,'
             " 'exec-123', cast(:e as jsonb))",
@@ -209,14 +207,14 @@ async def test_de_ponta_a_ponta_eventos_execucao_incidente(
     await correlate_integration(engine, {"integration_id": tenant["integration"]})
     await run(
         engine,
-        "update doctor.executions set last_activity_at = now() - interval '6 minutes'"
+        "update soren.executions set last_activity_at = now() - interval '6 minutes'"
         " where tenant_id = :t",
         t=tenant["tenant"],
     )
     await close_idle(engine)
     (queued,) = await rows(
         engine,
-        "select payload from doctor.outbox_messages where tenant_id = :t"
+        "select payload from soren.outbox_messages where tenant_id = :t"
         " and topic = 'rules.evaluate'",
         t=tenant["tenant"],
     )
@@ -230,7 +228,7 @@ async def add_event(
 ) -> None:
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, attributes, execution_ref)"
         ' values (:id, :t, :i, :at, \'1.0\', \'{"provider": "sap", "service": "PI"}\', \'BAPI\','
         " :sev, :d, cast(:e as jsonb), cast(:a as jsonb), :x)",
@@ -246,7 +244,7 @@ async def add_event(
     )
     await run(
         engine,
-        "update doctor.executions set last_event_at = greatest(last_event_at, :at),"
+        "update soren.executions set last_event_at = greatest(last_event_at, :at),"
         " closed_at = now() where id = :x",
         at=at,
         x=execution,
@@ -260,7 +258,7 @@ async def test_reavaliacao_move_a_execucao_para_o_incidente_certo(
     execution = await closed_execution(engine, tenant, T0, None)
     await run(
         engine,
-        'update doctor.events set attributes = \'{"confirmation": "pending"}\''
+        'update soren.events set attributes = \'{"confirmation": "pending"}\''
         " where execution_ref = :x",
         x=execution,
     )
@@ -282,7 +280,7 @@ async def test_reavaliacao_move_a_execucao_para_o_incidente_certo(
     assert second != first
     codes = await rows(
         engine,
-        "select rule_code from doctor.rule_matches where execution_id = :x order by rule_code",
+        "select rule_code from soren.rule_matches where execution_id = :x order by rule_code",
         x=execution,
     )
     assert [c["rule_code"] for c in codes] == ["INT-001"]
@@ -293,7 +291,7 @@ async def test_execucao_aberta_ou_fundida_nao_e_avaliada(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
     execution = await closed_execution(engine, tenant, T0, TIMEOUT_504)
-    await run(engine, "update doctor.executions set closed_at = null where id = :x", x=execution)
+    await run(engine, "update soren.executions set closed_at = null where id = :x", x=execution)
     assert await evaluate_execution(engine, {"execution_id": execution}) is None
     assert await incidents(engine, tenant) == []
 
@@ -307,19 +305,19 @@ async def test_fusao_nao_conta_a_mesma_execucao_duas_vezes(
     survivor = await closed_execution(engine, tenant, T0 - timedelta(seconds=5), None)
     await run(
         engine,
-        "update doctor.events set execution_ref = :s where execution_ref = :a",
+        "update soren.events set execution_ref = :s where execution_ref = :a",
         s=survivor,
         a=absorbed,
     )
     await run(
         engine,
-        "update doctor.executions set merged_into = :s, event_count = 0 where id = :a",
+        "update soren.executions set merged_into = :s, event_count = 0 where id = :a",
         s=survivor,
         a=absorbed,
     )
     await run(
         engine,
-        "update doctor.executions set last_event_at = :at, status = 'failed' where id = :s",
+        "update soren.executions set last_event_at = :at, status = 'failed' where id = :s",
         s=survivor,
         at=T0,
     )
@@ -328,7 +326,7 @@ async def test_fusao_nao_conta_a_mesma_execucao_duas_vezes(
     assert only["execution_count"] == 1
     linked = await rows(
         engine,
-        "select execution_id::text as x from doctor.incident_executions where tenant_id = :t",
+        "select execution_id::text as x from soren.incident_executions where tenant_id = :t",
         t=tenant["tenant"],
     )
     assert [link["x"] for link in linked] == [survivor]
@@ -342,14 +340,14 @@ async def test_incidente_resolvido_reabre_com_a_mesma_assinatura_em_24_h(
     incident = await evaluate_execution(engine, {"execution_id": first})
     await run(
         engine,
-        "update doctor.incidents set status = 'resolved', resolution_note = 'Gateway ajustado.'"
+        "update soren.incidents set status = 'resolved', resolution_note = 'Gateway ajustado.'"
         " where id = :i",
         i=incident,
     )
     # Bem depois da janela de 30 min, mas dentro de 24 h da resolução: reabre o mesmo.
     await run(
         engine,
-        "update doctor.incidents set resolved_at = :r where id = :i",
+        "update soren.incidents set resolved_at = :r where id = :i",
         r=T0 + timedelta(hours=1),
         i=incident,
     )
@@ -359,7 +357,7 @@ async def test_incidente_resolvido_reabre_com_a_mesma_assinatura_em_24_h(
     assert only["execution_count"] == 2
     history = await rows(
         engine,
-        "select action, from_value, to_value, actor_id from doctor.incident_history"
+        "select action, from_value, to_value, actor_id from soren.incident_history"
         " where incident_id = :i",
         i=incident,
     )
@@ -376,14 +374,14 @@ async def test_reavaliar_execucao_de_incidente_resolvido_nao_reabre(
     incident = await evaluate_execution(engine, {"execution_id": execution})
     await run(
         engine,
-        "update doctor.incidents set status = 'resolved', resolution_note = 'ok' where id = :i",
+        "update soren.incidents set status = 'resolved', resolution_note = 'ok' where id = :i",
         i=incident,
     )
     assert await evaluate_execution(engine, {"execution_id": execution}) == incident
     # Execução de antes da resolução (Importação atrasada) também não reabre: abre outro.
     old = await closed_execution(engine, tenant, T0 - timedelta(hours=10), TIMEOUT_504)
     assert await evaluate_execution(engine, {"execution_id": old}) != incident
-    statuses = await rows(engine, "select status from doctor.incidents where id = :i", i=incident)
+    statuses = await rows(engine, "select status from soren.incidents where id = :i", i=incident)
     assert statuses[0]["status"] == "resolved"
 
 
@@ -391,13 +389,13 @@ async def test_reavaliar_execucao_de_incidente_resolvido_nao_reabre(
 async def test_indexa_documento_e_reindexa_quando_o_modelo_muda(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_diagnosis_engine.llm.fake import FakeProvider
-    from aid_diagnosis_worker.knowledge import index, reindex_stale
+    from soren_diagnosis_engine.llm.fake import FakeProvider
+    from soren_diagnosis_worker.knowledge import index, reindex_stale
 
     document = str(uuid4())
     await run(
         engine,
-        "insert into doctor.knowledge_documents (id, tenant_id, title, source, storage_path,"
+        "insert into soren.knowledge_documents (id, tenant_id, title, source, storage_path,"
         " content_type, size_bytes, status) values (:d, :t, 'Runbook', 'upload', :p,"
         " 'text/markdown', 40, 'indexing')",
         d=document,
@@ -417,7 +415,7 @@ async def test_indexa_documento_e_reindexa_quando_o_modelo_muda(
     stored = await rows(
         engine,
         "select d.status, d.chunk_count, d.embedding_model, c.content from"
-        " doctor.knowledge_documents d join doctor.knowledge_chunks c on c.document_id = d.id"
+        " soren.knowledge_documents d join soren.knowledge_chunks c on c.document_id = d.id"
         " where d.id = :d",
         d=document,
     )
@@ -429,15 +427,15 @@ async def test_indexa_documento_e_reindexa_quando_o_modelo_muda(
     # A Sanitização roda antes do embedding: o CPF não vira Fragmento.
     assert "529.982.247-25" not in stored[0]["content"]
     # O provedor da Organização é `anthropic`, cujo modelo não é `fake`: volta para a fila.
-    from aid_diagnosis_engine.llm.registry import provider_for
+    from soren_diagnosis_engine.llm.registry import provider_for
 
     assert await reindex_stale(engine, provider_for) >= 1
     queued = await rows(
         engine,
         "select d.status, d.reindex_queued_at is not null as queued,"
-        " (select count(*) from doctor.outbox_messages o where o.topic = 'knowledge.index'"
+        " (select count(*) from soren.outbox_messages o where o.topic = 'knowledge.index'"
         " and o.payload ->> 'document_id' = :d) as messages"
-        " from doctor.knowledge_documents d where d.id = cast(:d as uuid)",
+        " from soren.knowledge_documents d where d.id = cast(:d as uuid)",
         d=document,
     )
     # Segue `ready` (achável pelo texto) até reindexar; o pedido não se repete na hora seguinte.
@@ -445,7 +443,7 @@ async def test_indexa_documento_e_reindexa_quando_o_modelo_muda(
     await reindex_stale(engine, provider_for)
     again = await rows(
         engine,
-        "select count(*) as n from doctor.outbox_messages where topic = 'knowledge.index'"
+        "select count(*) as n from soren.outbox_messages where topic = 'knowledge.index'"
         " and payload ->> 'document_id' = :d",
         d=document,
     )
@@ -464,15 +462,15 @@ async def test_indexa_documento_e_reindexa_quando_o_modelo_muda(
 async def test_falha_definitiva_marca_o_documento_e_passageira_reentrega(
     engine: AsyncEngine, tenant: dict[str, str], data: bytes, failure: str | None, status: str
 ) -> None:
-    from aid_diagnosis_engine.llm.base import LLMTransientError, LLMUnavailableError
-    from aid_diagnosis_engine.llm.fake import FakeProvider
-    from aid_diagnosis_worker.knowledge import index
+    from soren_diagnosis_engine.llm.base import LLMTransientError, LLMUnavailableError
+    from soren_diagnosis_engine.llm.fake import FakeProvider
+    from soren_diagnosis_worker.knowledge import index
 
     document = str(uuid4())
     kind = "application/pdf" if data.startswith(b"%PDF") else "text/markdown"
     await run(
         engine,
-        "insert into doctor.knowledge_documents (id, tenant_id, title, source, storage_path,"
+        "insert into soren.knowledge_documents (id, tenant_id, title, source, storage_path,"
         " content_type, size_bytes, status) values (:d, :t, 'Doc', 'upload', :p, :c, 40,"
         " 'indexing')",
         d=document,
@@ -500,7 +498,7 @@ async def test_falha_definitiva_marca_o_documento_e_passageira_reentrega(
             engine, {"document_id": document}, Store(), lambda n, _project: provider
         ) == ("failed")
     found = await rows(
-        engine, "select status, error from doctor.knowledge_documents where id = :d", d=document
+        engine, "select status, error from soren.knowledge_documents where id = :d", d=document
     )
     assert found[0]["status"] == status
     assert (found[0]["error"] is None) == (status == "indexing")
@@ -512,7 +510,7 @@ async def test_bapiret2_v1_abre_incidente_por_int_005_com_a_mensagem_sap(
 ) -> None:
     """Critério do #38: o Evento passa pela ingestão de verdade (EventSanitizer), que reconhece o
     RETURN da BAPI, e a Regra classifica com o Evento como Evidência."""
-    from aid_ingestion.cleaning import EventSanitizer
+    from soren_ingestion.cleaning import EventSanitizer
 
     body = json.dumps(
         {
@@ -541,7 +539,7 @@ async def test_bapiret2_v1_abre_incidente_por_int_005_com_a_mensagem_sap(
     execution, event = str(uuid4()), str(uuid4())
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, 'failed', :at, :at, 1, now())",
         x=execution,
         t=tenant["tenant"],
@@ -550,7 +548,7 @@ async def test_bapiret2_v1_abre_incidente_por_int_005_com_a_mensagem_sap(
     )
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, attributes, execution_ref, correlated_by)"
         " values (:id, :t, :i, :at, '1.0', cast(:src as jsonb), :op, :sev, :d, cast(:e as jsonb),"
         " cast(:a as jsonb), :x, 'execution_id')",
@@ -571,7 +569,7 @@ async def test_bapiret2_v1_abre_incidente_por_int_005_com_a_mensagem_sap(
     assert [(i["rule_code"], i["category"]) for i in opened] == [("INT-005", "BUSINESS_REJECTION")]
     match = await rows(
         engine,
-        "select matched_event_ids::text[] as ids from doctor.rule_matches where execution_id = :x"
+        "select matched_event_ids::text[] as ids from soren.rule_matches where execution_id = :x"
         " and rule_code = 'INT-005'",
         x=execution,
     )

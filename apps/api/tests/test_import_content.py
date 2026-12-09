@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from aid_api.imports.content import MISMATCH, check_head
+from soren_api.imports.content import MISMATCH, check_head
 
 FIXTURES = Path(__file__).parent / "fixtures" / "imports"
 

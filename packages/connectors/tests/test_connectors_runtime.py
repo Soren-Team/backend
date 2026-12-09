@@ -1,10 +1,10 @@
 from typing import Any
 
 import pytest
-from aid_connectors.base import Batch, Checkpoint
-from aid_connectors.fake import FakeConnector
-from aid_connectors.runtime import RetryPolicy, run_sync
-from aid_connectors.testing import ConnectorContractTests
+from soren_connectors.base import Batch, Checkpoint
+from soren_connectors.fake import FakeConnector
+from soren_connectors.runtime import RetryPolicy, run_sync
+from soren_connectors.testing import ConnectorContractTests
 
 FAKE_CREDENTIAL = "token-de-teste"
 
@@ -162,7 +162,7 @@ class TestFakeConnectorContract(ConnectorContractTests):
 
 @pytest.mark.asyncio
 async def test_retry_after_do_provedor_e_limitado() -> None:
-    from aid_connectors.base import ConnectorError
+    from soren_connectors.base import ConnectorError
 
     waits: list[float] = []
 
@@ -208,7 +208,7 @@ async def test_prazo_total_encerra_com_o_que_foi_gravado_e_pede_continuacao() ->
 
 @pytest.mark.asyncio
 async def test_checkpoint_que_volta_a_um_valor_ja_visto_e_paginacao_quebrada() -> None:
-    from aid_connectors.base import Batch
+    from soren_connectors.base import Batch
 
     class Cycle(FakeConnector):
         async def collect(self, secret: Any, config: Any, checkpoint: Any) -> Any:

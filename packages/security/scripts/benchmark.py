@@ -6,7 +6,7 @@ integração: uns dez campos, um segredo e um dado pessoal.
 
 import time
 
-from aid_security import Sanitizer
+from soren_security import Sanitizer
 
 RECORD = {
     "timestamp": "2026-11-02T14:05:00.123Z",

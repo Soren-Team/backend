@@ -4,10 +4,10 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_relay.publisher import PublishError
-from aid_relay.rabbit import RabbitPublisher, Topology
-from aid_relay.relay import Stats, publish_batch
 from aio_pika.exceptions import DeliveryError
+from soren_relay.publisher import PublishError
+from soren_relay.rabbit import RabbitPublisher, Topology
+from soren_relay.relay import Stats, publish_batch
 
 pytestmark = pytest.mark.asyncio
 
@@ -70,7 +70,7 @@ async def test_falha_ao_abrir_fecha_a_conexao_em_vez_de_vazar(
     async def connect(*_: Any, **__: Any) -> Connection:
         return Connection()
 
-    monkeypatch.setattr("aid_relay.rabbit.aio_pika.connect_robust", connect)
+    monkeypatch.setattr("soren_relay.rabbit.aio_pika.connect_robust", connect)
     publisher = RabbitPublisher("amqp://x", Topology())
     async with httpx.AsyncClient() as client:
         for _ in range(2):

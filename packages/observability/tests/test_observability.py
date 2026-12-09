@@ -5,11 +5,11 @@ import logging
 
 import httpx
 import pytest
-from aid_observability.logs import JsonFormatter, bind
-from aid_observability.metrics import MonitoringWriter
-from aid_observability.tracing import context_from, traceparent
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
+from soren_observability.logs import JsonFormatter, bind
+from soren_observability.metrics import MonitoringWriter
+from soren_observability.tracing import context_from, traceparent
 
 PROVIDER = TracerProvider()
 TRACER = PROVIDER.get_tracer("teste")
@@ -28,7 +28,7 @@ def record(message: str, *args: object, exc: bool = False) -> logging.LogRecord:
             import sys
 
             info = sys.exc_info()
-    return logging.LogRecord("aid.teste", logging.ERROR, __file__, 1, message, args, info)
+    return logging.LogRecord("soren.teste", logging.ERROR, __file__, 1, message, args, info)
 
 
 def test_traceparent_vai_e_volta_pelo_atributo_da_mensagem() -> None:
@@ -44,7 +44,7 @@ def test_traceparent_vai_e_volta_pelo_atributo_da_mensagem() -> None:
 
 
 def test_log_json_com_trace_e_so_os_campos_permitidos() -> None:
-    formatter = JsonFormatter(project="aid-test")
+    formatter = JsonFormatter(project="soren-test")
     with (
         TRACER.start_as_current_span("x") as span,
         bind(tenant_id="t1", request_id="r1", email="ana@acme.com.br"),
@@ -55,7 +55,7 @@ def test_log_json_com_trace_e_so_os_campos_permitidos() -> None:
     assert (entry["tenant_id"], entry["request_id"]) == ("t1", "r1")
     assert "email" not in entry
     trace_id = f"{span.get_span_context().trace_id:032x}"
-    assert entry["logging.googleapis.com/trace"] == f"projects/aid-test/traces/{trace_id}"
+    assert entry["logging.googleapis.com/trace"] == f"projects/soren-test/traces/{trace_id}"
 
 
 def test_traceback_perde_os_parametros_do_sql() -> None:
@@ -65,7 +65,7 @@ def test_traceback_perde_os_parametros_do_sql() -> None:
 
 
 def test_configurar_os_logs_nao_tira_os_outros_handlers() -> None:
-    from aid_observability.logs import configure_logging
+    from soren_observability.logs import configure_logging
 
     other = logging.NullHandler()
     root = logging.getLogger()
@@ -92,17 +92,17 @@ async def test_metricas_vao_para_o_cloud_monitoring_com_o_token_da_conta() -> No
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        written = await MonitoringWriter("aid-test", client).gauges(
+        written = await MonitoringWriter("soren-test", client).gauges(
             {"outbox_lag_seconds": 12, "connectors_failing": 0}
         )
     assert written == 2
     body = json.loads(sent[-1].content)
     types = [series["metric"]["type"] for series in body["timeSeries"]]
     assert types == [
-        "custom.googleapis.com/aid/connectors_failing",
-        "custom.googleapis.com/aid/outbox_lag_seconds",
+        "custom.googleapis.com/soren/connectors_failing",
+        "custom.googleapis.com/soren/outbox_lag_seconds",
     ]
-    assert sent[-1].url.path == "/v3/projects/aid-test/timeSeries"
+    assert sent[-1].url.path == "/v3/projects/soren-test/timeSeries"
 
 
 def test_fora_de_um_trace_o_span_atual_e_invalido() -> None:

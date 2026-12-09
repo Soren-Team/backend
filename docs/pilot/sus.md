@@ -2,7 +2,7 @@
 
 Versão em português das 10 afirmações do SUS. Notas de 1 (discordo totalmente) a 5 (concordo totalmente). Aplique com pelo menos 5 usuários do piloto, sendo pelo menos 2 no celular, depois de 2 semanas de uso.
 
-1. Eu acho que gostaria de usar o Integration AI Doctor com frequência.
+1. Eu acho que gostaria de usar o Soren com frequência.
 2. Eu achei o sistema desnecessariamente complexo.
 3. Eu achei o sistema fácil de usar.
 4. Eu acho que precisaria de ajuda de uma pessoa técnica para conseguir usar o sistema.

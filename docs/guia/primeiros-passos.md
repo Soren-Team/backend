@@ -23,6 +23,6 @@ Uma **Integração** é um fluxo entre dois sistemas, como "Pedidos Salesforce �
 
 Depois, escolha como os Eventos chegam:
 
-- [Conector GCP](conector-gcp.md): o Doctor lê o Cloud Logging de tempos em tempos;
+- [Conector GCP](conector-gcp.md): o Soren lê o Cloud Logging de tempos em tempos;
 - [Importação](importacao.md): você envia um arquivo de logs;
 - API de ingestão: o seu sistema envia os Eventos ([guia técnico](../api/ingestion.md)).

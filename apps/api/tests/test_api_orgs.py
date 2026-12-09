@@ -1,16 +1,16 @@
 from typing import Any
 
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.main import create_app
-from aid_api.orgs.repo import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.main import create_app
+from soren_api.orgs.repo import (
     OrganizationRepository,
     get_organization_repository,
     not_a_member,
     slug_taken,
 )
-from aid_api.orgs.schemas import EnabledOrganization, NewOrganization
-from fastapi.testclient import TestClient
+from soren_api.orgs.schemas import EnabledOrganization, NewOrganization
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
@@ -107,7 +107,7 @@ def test_troca_sem_vinculo_responde_404() -> None:
 ENABLE = {"segment": "Indústria", "llm_provider": "anthropic", "dpa_accepted": True}
 
 
-def test_owner_ativa_o_doctor_numa_organizacao_que_ja_existe() -> None:
+def test_owner_ativa_o_soren_numa_organizacao_que_ja_existe() -> None:
     repository = FakeRepository()
     response = client(repository).post(f"/api/v1/orgs/{TENANT_ID}/enable", json=ENABLE)
     assert response.status_code == 201
@@ -136,7 +136,7 @@ def test_ativar_exige_o_aceite_do_dpa_e_nao_aceita_nome_nem_papel() -> None:
 
 
 def test_quem_nao_e_owner_no_jayv_coder_nao_ativa() -> None:
-    from aid_api.orgs.repo import not_owner
+    from soren_api.orgs.repo import not_owner
 
     response = client(FakeRepository(not_owner())).post(
         f"/api/v1/orgs/{TENANT_ID}/enable", json=ENABLE
@@ -146,7 +146,7 @@ def test_quem_nao_e_owner_no_jayv_coder_nao_ativa() -> None:
 
 
 def test_ativar_de_novo_responde_409() -> None:
-    from aid_api.orgs.repo import already_enabled
+    from soren_api.orgs.repo import already_enabled
 
     response = client(FakeRepository(already_enabled())).post(
         f"/api/v1/orgs/{TENANT_ID}/enable", json=ENABLE

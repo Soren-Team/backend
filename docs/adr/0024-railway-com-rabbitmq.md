@@ -7,14 +7,14 @@ caminho GCP (Terraform, Cloud Run, Pub/Sub e Cloud Scheduler) foi removido.
 
 O broker é escolhido por `AMQP_URL`, sempre presente no Railway:
 
-- **Relay** (`aid_relay.rabbit.RabbitPublisher`): publica na exchange `aid` com a routing key do
+- **Relay** (`soren_relay.rabbit.RabbitPublisher`): publica na exchange `soren` com a routing key do
   tópico, com `mandatory` e confirmação do broker. Mensagem sem fila conta tentativa na outbox.
-- **Workers** (`aid_worker.rabbit.Consumer`): cada um consome as filas dos seus tópicos e chama o
+- **Workers** (`soren_worker.rabbit.Consumer`): cada um consome as filas dos seus tópicos e chama o
   handler do runtime (`process`). A falha volta depois de uma espera crescente; depois da 5ª, vai
   para a DLQ do tópico, que guarda por 7 dias.
 
-Os handlers, a outbox, os tópicos (`aid_relay.topics`) e os jobs do agendador
-(`aid_worker.scheduler`) são os mesmos no único ambiente.
+Os handlers, a outbox, os tópicos (`soren_relay.topics`) e os jobs do agendador
+(`soren_worker.scheduler`) são os mesmos no único ambiente.
 
 ## Consequências
 

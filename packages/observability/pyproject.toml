@@ -1,5 +1,5 @@
 [project]
-name = "aid-observability"
+name = "soren-observability"
 version = "0.1.0"
 description = "Traces (W3C), logs JSON sem PII e métricas da plataforma"
 requires-python = ">=3.12,<3.13"

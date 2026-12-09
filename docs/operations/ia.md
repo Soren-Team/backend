@@ -1,6 +1,6 @@
 # Acesso ao LLM
 
-O motor de diagnóstico chega ao LLM só por `GuardedLLM` (`packages/diagnosis-engine/src/aid_diagnosis_engine/llm`), sobre o provedor da Organização (`tenants.llm_provider`, ADR-0007). Trocar o provedor de uma Organização é um `update` na coluna, sem deploy.
+O motor de diagnóstico chega ao LLM só por `GuardedLLM` (`packages/diagnosis-engine/src/soren_diagnosis_engine/llm`), sobre o provedor da Organização (`tenants.llm_provider`, ADR-0007). Trocar o provedor de uma Organização é um `update` na coluna, sem deploy.
 
 | Provedor | Modelos | Embeddings | Credencial |
 |---|---|---|---|

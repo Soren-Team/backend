@@ -6,11 +6,11 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_knowledge.chunking import chunk_text
-from aid_knowledge.global_seed import documents, sync
-from aid_knowledge.index import embed_chunks
-from aid_knowledge.store import search, store_chunks
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_knowledge.chunking import chunk_text
+from soren_knowledge.global_seed import documents, sync
+from soren_knowledge.index import embed_chunks
+from soren_knowledge.store import search, store_chunks
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -36,10 +36,10 @@ async def tenant_with_document(engine: AsyncEngine, body: str, title: str) -> tu
             text("insert into public.organizations (id, name, slug) values (:t, 'T', :s)"),
             {"t": tenant, "s": f"t-{tenant[:30]}"},
         )
-        await connection.execute(text("insert into doctor.tenants (id) values (:t)"), {"t": tenant})
+        await connection.execute(text("insert into soren.tenants (id) values (:t)"), {"t": tenant})
         await connection.execute(
             text(
-                "insert into doctor.knowledge_documents (id, tenant_id, title, source,"
+                "insert into soren.knowledge_documents (id, tenant_id, title, source,"
                 " storage_path, content_type, size_bytes, status) values (:d, :t, :title,"
                 " 'upload', :p, 'text/markdown', 10, 'ready')"
             ),
@@ -52,7 +52,7 @@ async def tenant_with_document(engine: AsyncEngine, body: str, title: str) -> tu
 
 async def drop(engine: AsyncEngine, tenant: str) -> None:
     async with engine.begin() as connection:
-        await connection.execute(text("delete from doctor.tenants where id = :t"), {"t": tenant})
+        await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": tenant}
         )
@@ -124,7 +124,7 @@ async def test_recall_at_5_da_base_global(engine: AsyncEngine) -> None:
             slugs = {
                 row[0]: row[1]
                 for row in await connection.execute(
-                    text("select id::text, slug from doctor.global_knowledge_documents")
+                    text("select id::text, slug from soren.global_knowledge_documents")
                 )
             }
             for question, expected in QUESTIONS:

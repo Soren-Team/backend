@@ -2,7 +2,7 @@
 
 > Modelo para o piloto. Os trechos entre colchetes são preenchidos por contrato.
 
-1. **Partes e papéis.** [Cliente] é o controlador; [Empresa do Doctor] é o operador dos dados tratados no Integration AI Doctor (ver `papeis.md`).
+1. **Partes e papéis.** [Cliente] é o controlador; [Empresa do Soren] é o operador dos dados tratados no Soren (ver `papeis.md`).
 2. **Objeto e finalidade.** Monitorar e diagnosticar falhas das integrações do controlador (SAP, Salesforce, Google Cloud), a partir dos logs que o controlador envia ou autoriza coletar. Nenhum outro uso: os dados não treinam modelos nem servem a outro cliente.
 3. **Instruções.** O operador segue as instruções registradas no produto (retenção, envio ao LLM, exclusão) e as enviadas por escrito pelo controlador.
 4. **Confidencialidade.** Só pessoas do operador com necessidade, sob dever de sigilo, acessam dados do controlador, e cada acesso administrativo é auditado.

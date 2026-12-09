@@ -23,12 +23,12 @@ Exigem `Authorization: Bearer <JWT do Supabase Auth>` e Organização ativa. Tod
   "collections": [
     { "type": "directory", "path": "/exports/sap", "pattern": "*.csv", "format": "csv" },
     { "type": "rfc_table", "table": "EDIDS", "max_rows": 1000 },
-    { "type": "rfc_function", "name": "Z_AID_READ_SLG1" }
+    { "type": "rfc_function", "name": "Z_SOREN_READ_SLG1" }
   ]
 }
 ```
 
-  `directory`: caminho absoluto, sem `..`; `format` `csv`, `ndjson` ou `json`. `rfc_table`: só `EDIDC` e `EDIDS`, campos dentro da allowlist (padrão: todos os da allowlist), sempre com os campos de id, status, data e hora (`EDIDS`: `DOCNUM`, `COUNTR`, `STATUS`, `LOGDAT`, `LOGTIM`; `EDIDC`: `DOCNUM`, `STATUS`, `UPDDAT`, `UPDTIM`). `rfc_function`: só `Z_AID_…`. Até 10 coletas; `interval_seconds` de 60 a 3600.
+  `directory`: caminho absoluto, sem `..`; `format` `csv`, `ndjson` ou `json`. `rfc_table`: só `EDIDC` e `EDIDS`, campos dentro da allowlist (padrão: todos os da allowlist), sempre com os campos de id, status, data e hora (`EDIDS`: `DOCNUM`, `COUNTR`, `STATUS`, `LOGDAT`, `LOGTIM`; `EDIDC`: `DOCNUM`, `STATUS`, `UPDDAT`, `UPDTIM`). `rfc_function`: só `Z_SOREN_…`. Até 10 coletas; `interval_seconds` de 60 a 3600.
 
 ## Rotas do agente
 
@@ -36,9 +36,9 @@ Sem sessão de Usuário. Fora o registro, toda chamada leva:
 
 | Cabeçalho | Valor |
 |---|---|
-| `Authorization` | `Bearer aid_agt_…` (devolvido no registro) |
-| `X-AID-Timestamp` | segundos Unix; recusado fora de ±5 min |
-| `X-AID-Signature` | base64 da assinatura Ed25519 de `"{MÉTODO}\n{caminho[?query]}\n{timestamp}\n{sha256 hex do corpo}"`; a query entra exatamente como vai na URL |
+| `Authorization` | `Bearer soren_agt_…` (devolvido no registro) |
+| `X-SOREN-Timestamp` | segundos Unix; recusado fora de ±5 min |
+| `X-SOREN-Signature` | base64 da assinatura Ed25519 de `"{MÉTODO}\n{caminho[?query]}\n{timestamp}\n{sha256 hex do corpo}"`; a query entra exatamente como vai na URL |
 
 | Rota | Efeito |
 |---|---|
@@ -49,7 +49,7 @@ Sem sessão de Usuário. Fora o registro, toda chamada leva:
 - Agente revogado, segredo errado ou assinatura inválida: `401 invalid_agent`.
 - Corpo acima de 1 MB em `/events` (4 KB nas outras): `413 batch_too_large`, recusado sem ler o resto. O agente divide o lote; um lote recusado por inteiro de outro jeito vai para a quarentena local (`rejected` em `buffer.sqlite3`).
 - Cota de Eventos esgotada: `429 quota_exceeded`. O agente mantém a fila e tenta na próxima rodada.
-- `update` (quando a plataforma tem `AID_AGENT_RELEASE`): `{ version, url, sha256, signature }`, com a assinatura Ed25519 de `"{version}\n{sha256}\n{url}"` pela chave de release.
+- `update` (quando a plataforma tem `SOREN_AGENT_RELEASE`): `{ version, url, sha256, signature }`, com a assinatura Ed25519 de `"{version}\n{sha256}\n{url}"` pela chave de release.
 
 ## Modelo local (#46)
 

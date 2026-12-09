@@ -2,16 +2,16 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.integrations.repo import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.integrations.repo import (
     IntegrationRepository,
     get_integration_repository,
     integration_exists,
 )
-from aid_api.integrations.schemas import Integration, IntegrationChange, NewIntegration
-from aid_api.main import create_app
-from fastapi.testclient import TestClient
+from soren_api.integrations.schemas import Integration, IntegrationChange, NewIntegration
+from soren_api.main import create_app
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"

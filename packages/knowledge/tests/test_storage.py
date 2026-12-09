@@ -1,5 +1,5 @@
 import httpx
-from aid_knowledge.storage import missing
+from soren_knowledge.storage import missing
 
 
 def response(status: int, body: object) -> httpx.Response:

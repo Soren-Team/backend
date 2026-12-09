@@ -21,7 +21,7 @@ Fluxo:
    - arquivo vazio;
    - arquivo acima de 50 MB;
    - mesmo sha256 já importado na mesma Integração: "Arquivo já importado nesta Integração", com `duplicate_of`.
-3. Se não for recusada, nasce `pending`, já com um Log bruto que vence em 1 dia. O navegador pede a URL assinada (`upload-url`) e sobe o arquivo direto no Storage, com `PUT`, sem passar pela API, para `doctor-raw-logs/{tenant_id}/imports/{import_id}/upload.{formato}`. O nome original fica só no banco, então acento e espaço não chegam à chave do Storage. Se o upload nunca terminar, a retenção (ticket #29) apaga o que tiver chegado.
+3. Se não for recusada, nasce `pending`, já com um Log bruto que vence em 1 dia. O navegador pede a URL assinada (`upload-url`) e sobe o arquivo direto no Storage, com `PUT`, sem passar pela API, para `soren-raw-logs/{tenant_id}/imports/{import_id}/upload.{formato}`. O nome original fica só no banco, então acento e espaço não chegam à chave do Storage. Se o upload nunca terminar, a retenção (ticket #29) apaga o que tiver chegado.
 
    A URL tem rota própria porque o Storage confere a política de upload na conexão dele. Ele só enxerga a Importação depois do commit, e com `Idempotency-Key` a criação fica numa transação ainda aberta.
 4. `POST /imports/{id}/complete`: a API lê os primeiros 64 KB do objeto com o JWT do Usuário, então as políticas do bucket valem. Ela confere:
@@ -33,8 +33,8 @@ Fluxo:
 5. O worker de ingestão (`workers/ingestion`) consome `ingestion.raw`:
    1. confere o sha256 do Log bruto: se não bater, a Importação vira `failed` "Arquivo diferente do que foi enviado";
    2. lê linha a linha: NDJSON, JSON (lista ou objeto) ou CSV (`,`, `;` ou tab; UTF-8 ou Latin-1);
-   3. sanitiza (`aid_security`) e mapeia para o Contrato de evento v1, aceitando nomes de campo comuns de SAP, Salesforce e GCP. Data sem fuso é tratada como horário de São Paulo;
-   4. grava `doctor.events` sem repetir Evento (`dedup_key`).
+   3. sanitiza (`soren_security`) e mapeia para o Contrato de evento v1, aceitando nomes de campo comuns de SAP, Salesforce e GCP. Data sem fuso é tratada como horário de São Paulo;
+   4. grava `soren.events` sem repetir Evento (`dedup_key`).
 
    As linhas que não viram Evento ficam em `import_rejections`, com o número da linha e o motivo, sem o conteúdo. No fim, a Importação vira `done`, com `total_lines`, `accepted`, `rejected`, `duplicates` e `secrets_removed`, e uma mensagem `correlation.requested` vai para a outbox. A mensagem pode chegar repetida:
    - Importação já encerrada é ignorada;

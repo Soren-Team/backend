@@ -7,10 +7,10 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_diagnosis_engine.llm import egress
-from aid_diagnosis_engine.llm.base import InputType, LLMProvider, StructuredResult, Usage
-from aid_diagnosis_engine.llm.vertex import VertexProvider
-from aid_diagnosis_worker.ai_verify import Probe, expected, verify_profiles
+from soren_diagnosis_engine.llm import egress
+from soren_diagnosis_engine.llm.base import InputType, LLMProvider, StructuredResult, Usage
+from soren_diagnosis_engine.llm.vertex import VertexProvider
+from soren_diagnosis_worker.ai_verify import Probe, expected, verify_profiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -54,7 +54,7 @@ def vertex() -> VertexProvider:
             },
         )
 
-    return VertexProvider(project="aid-prd", transport=httpx.MockTransport(handler))
+    return VertexProvider(project="soren-prd", transport=httpx.MockTransport(handler))
 
 
 def test_hosts_esperados_por_perfil() -> None:
@@ -71,7 +71,7 @@ async def test_perfil_brasil_verificado_e_divergencia_alerta(
 ) -> None:
     await run(
         engine,
-        "update doctor.tenants set ai_profile = 'br_region' where id = :t",
+        "update soren.tenants set ai_profile = 'br_region' where id = :t",
         t=tenant["tenant"],
     )
     good: dict[str, LLMProvider] = {
@@ -89,7 +89,7 @@ async def test_perfil_brasil_verificado_e_divergencia_alerta(
     async with engine.begin() as connection:
         region = await connection.scalar(
             text(
-                "select region from doctor.ai_profile_checks where profile = 'br_region'"
+                "select region from soren.ai_profile_checks where profile = 'br_region'"
                 " order by checked_at desc, id desc limit 1"
             )
         )
@@ -106,7 +106,7 @@ async def test_perfil_brasil_verificado_e_divergencia_alerta(
 
 class Refused(Recording):
     async def complete_structured(self, **kwargs: Any) -> StructuredResult[Any]:
-        from aid_diagnosis_engine.llm.base import LLMTransientError
+        from soren_diagnosis_engine.llm.base import LLMTransientError
 
         egress.record(self.name, self.host)
         raise LLMTransientError("Vertex AI respondeu HTTP 429.")
@@ -123,7 +123,7 @@ async def test_falha_no_brasil_nao_e_divergencia_e_erro_nao_para_os_outros(
 ) -> None:
     await run(
         engine,
-        "update doctor.tenants set ai_profile = 'br_region' where id = :t",
+        "update soren.tenants set ai_profile = 'br_region' where id = :t",
         t=tenant["tenant"],
     )
     providers: dict[str, Any] = {

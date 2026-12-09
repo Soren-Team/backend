@@ -83,7 +83,7 @@ export interface paths {
     put?: never;
     /**
      * Enable Organization
-     * @description Ativa o Doctor numa Organização que já existe no jayv-coder (só o owner de lá).
+     * @description Ativa o Soren numa Organização que já existe no jayv-coder (só o owner de lá).
      */
     post: operations["enable_organization_api_v1_orgs__tenant_id__enable_post"];
     delete?: never;
@@ -699,7 +699,7 @@ export interface paths {
     };
     /**
      * Push Key
-     * @description Chave pública VAPID para o navegador assinar o push (`AID_VAPID_PUBLIC_KEY`).
+     * @description Chave pública VAPID para o navegador assinar o push (`SOREN_VAPID_PUBLIC_KEY`).
      */
     get: operations["push_key_api_v1_push_key_get"];
     put?: never;
@@ -2154,7 +2154,7 @@ export interface components {
     };
     /**
      * AvailableOrganization
-     * @description Organização do jayv-coder de quem pede, ainda sem o Doctor (ADR-0025): o owner a ativa.
+     * @description Organização do jayv-coder de quem pede, ainda sem o Soren (ADR-0025): o owner a ativa.
      */
     AvailableOrganization: {
       /** Id */
@@ -2655,7 +2655,7 @@ export interface components {
     };
     /**
      * EnabledOrganization
-     * @description O que o Doctor pede para ativar numa Organização que já existe: nome e identificador são
+     * @description O que o Soren pede para ativar numa Organização que já existe: nome e identificador são
      *     os do jayv-coder.
      */
     EnabledOrganization: {
@@ -5765,8 +5765,8 @@ export interface operations {
       };
       header?: {
         authorization?: string | null;
-        "x-aid-timestamp"?: string | null;
-        "x-aid-signature"?: string | null;
+        "x-soren-timestamp"?: string | null;
+        "x-soren-signature"?: string | null;
       };
       path?: never;
       cookie?: never;
@@ -5805,8 +5805,8 @@ export interface operations {
       query?: never;
       header?: {
         authorization?: string | null;
-        "x-aid-timestamp"?: string | null;
-        "x-aid-signature"?: string | null;
+        "x-soren-timestamp"?: string | null;
+        "x-soren-signature"?: string | null;
       };
       path?: never;
       cookie?: never;
@@ -5838,8 +5838,8 @@ export interface operations {
       query?: never;
       header?: {
         authorization?: string | null;
-        "x-aid-timestamp"?: string | null;
-        "x-aid-signature"?: string | null;
+        "x-soren-timestamp"?: string | null;
+        "x-soren-signature"?: string | null;
       };
       path?: never;
       cookie?: never;

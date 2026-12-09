@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from aid_diagnosis_engine.diagnosis import (
+from soren_diagnosis_engine.diagnosis import (
     DiagnosisEngine,
     DiagnosisError,
     EnrichmentItem,
@@ -17,11 +17,11 @@ from aid_diagnosis_engine.diagnosis import (
     RuleItem,
     Stage,
 )
-from aid_diagnosis_engine.llm.base import LLMTransientError
-from aid_diagnosis_engine.llm.client import GuardedLLM
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_engine.llm.resilience import CircuitBreaker, RetryPolicy
-from aid_diagnosis_engine.rules.base import EventView
+from soren_diagnosis_engine.llm.base import LLMTransientError
+from soren_diagnosis_engine.llm.client import GuardedLLM
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_engine.llm.resilience import CircuitBreaker, RetryPolicy
+from soren_diagnosis_engine.rules.base import EventView
 
 T0 = datetime(2026, 11, 2, 14, 5, tzinfo=UTC)
 INCIDENT = IncidentInfo(
@@ -427,8 +427,8 @@ async def test_consulta_na_origem_ou_fora_do_risco_de_reenvio_so_vira_evidencia(
 
 def test_roteamento_por_complexidade_escolhe_o_modelo_do_caso() -> None:
     """#47: menor quando as Regras explicam o caso; maior quando não."""
-    from aid_diagnosis_engine.diagnosis.engine import choose_tier
-    from aid_diagnosis_engine.diagnosis.model import IncidentInfo, RuleItem
+    from soren_diagnosis_engine.diagnosis.engine import choose_tier
+    from soren_diagnosis_engine.diagnosis.model import IncidentInfo, RuleItem
 
     incident = IncidentInfo.__new__(IncidentInfo)
     object.__setattr__(incident, "category", "TIMEOUT")
@@ -465,8 +465,8 @@ async def test_motor_com_roteamento_usa_o_modelo_menor_no_caso_simples() -> None
 
 
 def test_regra_que_discorda_do_incidente_vai_ao_modelo_maior() -> None:
-    from aid_diagnosis_engine.diagnosis.engine import choose_tier
-    from aid_diagnosis_engine.diagnosis.model import IncidentInfo, RuleItem
+    from soren_diagnosis_engine.diagnosis.engine import choose_tier
+    from soren_diagnosis_engine.diagnosis.model import IncidentInfo, RuleItem
 
     incident = IncidentInfo.__new__(IncidentInfo)
     object.__setattr__(incident, "category", "TIMEOUT")

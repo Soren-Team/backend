@@ -1,6 +1,6 @@
 # Alerta: workers sem processar por 10 min
 
-**Disparo:** numa fila `aid.<tópico>`, a mensagem mais antiga sem ack tem mais de 10 min. O
+**Disparo:** numa fila `soren.<tópico>`, a mensagem mais antiga sem ack tem mais de 10 min. O
 `/admin/health` mostra também `ingestion_lag_seconds` e `diagnosis_queue_seconds`.
 
 1. **O worker responde?** Serviço `worker-<nome>` no Railway: deploy saudável e logs. O

@@ -1,7 +1,7 @@
 # Raiz do workspace uv (não é um pacote). Cada app, worker ou pacote Python
 # tem o próprio pyproject.toml e entra em [tool.uv.workspace].members.
 [project]
-name = "jayv-doctor"
+name = "soren"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 
@@ -38,13 +38,13 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "SIM", "C4", "S", "PT", "RUF", "T2
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101"]
 # A suíte de contrato dos Conectores mora em src, para os pacotes de cada conector herdarem.
-"packages/connectors/src/aid_connectors/testing.py" = ["S101"]
+"packages/connectors/src/soren_connectors/testing.py" = ["S101"]
 "scripts/**" = ["T20", "S603", "S607", "S608"]
 # CLI da avaliação: imprime o resultado no terminal.
-"packages/evaluation/src/aid_evaluation/__main__.py" = ["T20"]
+"packages/evaluation/src/soren_evaluation/__main__.py" = ["T20"]
 "packages/*/scripts/**" = ["T20", "S603", "S607"]
 # Gerado pelo datamodel-codegen; as docstrings vêm das descrições do schema.
-"packages/contracts/python/aid_contracts/event_v1.py" = ["E501"]
+"packages/contracts/python/soren_contracts/event_v1.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -100,12 +100,12 @@ files = [
 
 # Cada módulo da API só depende de `core`, nunca de outro módulo (ADR-0002).
 [tool.importlinter]
-root_package = "aid_api"
+root_package = "soren_api"
 
 [[tool.importlinter.contracts]]
 name = "Módulos independentes sobre o core"
 type = "layers"
-layers = ["aid_api.main", "aid_api.health | aid_api.orgs | aid_api.integrations | aid_api.imports | aid_api.ingestion | aid_api.connectors | aid_api.executions | aid_api.incidents | aid_api.dashboard | aid_api.knowledge | aid_api.diagnoses | aid_api.audit | aid_api.privacy | aid_api.usage | aid_api.reports | aid_api.agents | aid_api.alerts | aid_api.webhooks | aid_api.itsm | aid_api.correlation | aid_api.sso", "aid_api.core"]
+layers = ["soren_api.main", "soren_api.health | soren_api.orgs | soren_api.integrations | soren_api.imports | soren_api.ingestion | soren_api.connectors | soren_api.executions | soren_api.incidents | soren_api.dashboard | soren_api.knowledge | soren_api.diagnoses | soren_api.audit | soren_api.privacy | soren_api.usage | soren_api.reports | soren_api.agents | soren_api.alerts | soren_api.webhooks | soren_api.itsm | soren_api.correlation | soren_api.sso", "soren_api.core"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib --strict-markers"
