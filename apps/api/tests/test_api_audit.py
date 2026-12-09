@@ -1,12 +1,12 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-from aid_api.audit.repo import AuditRepository, category_of, get_audit_repository
-from aid_api.audit.schemas import AuditEntry, AuditPage, AuditSearch
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.request_meta import describe
-from aid_api.main import create_app
 from fastapi.testclient import TestClient
+from soren_api.audit.repo import AuditRepository, category_of, get_audit_repository
+from soren_api.audit.schemas import AuditEntry, AuditPage, AuditSearch
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.request_meta import describe
+from soren_api.main import create_app
 from starlette.requests import Request
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
@@ -76,7 +76,7 @@ def test_csv_traz_o_cabecalho_e_o_registro() -> None:
 
 
 def test_csv_neutraliza_formula() -> None:
-    from aid_api.audit.router import cell
+    from soren_api.audit.router import cell
 
     assert cell('=HYPERLINK("http://x","y")@x.com') == '\'=HYPERLINK("http://x","y")@x.com'
     assert cell("-1") == "'-1"

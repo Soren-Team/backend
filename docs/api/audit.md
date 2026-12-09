@@ -1,6 +1,6 @@
 # Trilha de auditoria
 
-Owner ou Admin com MFA (`aal2`) da Organização ativa. A API confere o Papel e o banco repete a regra na política de `doctor.audit_logs`.
+Owner ou Admin com MFA (`aal2`) da Organização ativa. A API confere o Papel e o banco repete a regra na política de `soren.audit_logs`.
 
 | Rota | Efeito |
 |---|---|
@@ -17,9 +17,9 @@ Owner ou Admin com MFA (`aal2`) da Organização ativa. A API confere o Papel e 
 
 - **Triggers** em `memberships`, `invitations`, `connectors`, `integrations` e `tenants` (`retention_policies` entra com o #29): `<entidade>.created/updated/deleted`, com `before` e `after` só das colunas que mudaram. A troca de Papel é `membership.role_changed`, e a pausa e a retomada do Conector, `connector.paused`/`connector.resumed`. Ficam de fora o e-mail e o hash do token do convite, o `secret_id` do Conector, o que o worker atualiza a cada Sincronização (checkpoint, próxima rodada, falhas seguidas, último erro) e o Diagnóstico automático da Organização (que tem o próprio `diagnosis.auto_changed`). As chamadas antigas das funções dos Conectores (`connector.create`, `.update`, `.pause`, `.resume`) não gravam mais: o trigger cobre essas mudanças, sem duplicar.
 - **Ações de negócio:** `diagnosis.requested`, `diagnosis.reviewed` (veredito e versão), `raw_log.downloaded`, `knowledge.promoted`/`knowledge.deleted`, `org.switched`, `audit.exported`, `vault.secret_read` (worker lendo a credencial do Conector) e as dos Conectores.
-- **Supabase Auth:** login, logout, recuperação e troca de senha e MFA, copiados uma vez por dia (`aid-audit-auth-events`, worker de correlação) para cada Organização do Usuário, com o IP.
-- **Requisição:** IP, user agent e request id (`X-Request-Id` ou o trace do Cloud Run) vão da API ao banco em `doctor.request`, e um trigger preenche todo registro da transação. O IP é o salto `AID_TRUSTED_PROXY_HOPS` a partir do fim do `X-Forwarded-For` (o balanceador do Cloud Run acrescenta o último; a web repassa o do navegador e o user agent dele): em produção, `2`. Quem chama a API direto com um token próprio pode declarar o IP do próprio registro; o que vem antes dos saltos confiáveis nunca entra.
+- **Supabase Auth:** login, logout, recuperação e troca de senha e MFA, copiados uma vez por dia (`soren-audit-auth-events`, worker de correlação) para cada Organização do Usuário, com o IP.
+- **Requisição:** IP, user agent e request id (`X-Request-Id` ou o trace do Cloud Run) vão da API ao banco em `soren.request`, e um trigger preenche todo registro da transação. O IP é o salto `SOREN_TRUSTED_PROXY_HOPS` a partir do fim do `X-Forwarded-For` (o balanceador do Cloud Run acrescenta o último; a web repassa o do navegador e o user agent dele): em produção, `2`. Quem chama a API direto com um token próprio pode declarar o IP do próprio registro; o que vem antes dos saltos confiáveis nunca entra.
 
 ## Imutabilidade e retenção
 
-Append-only: nenhum papel altera um registro (`DR030`, até o `postgres`), e o `service_role` só lê e insere. Só a retenção (#29, com `doctor.retention = on` na transação) e a exclusão da própria Organização apagam. A tabela é particionada por mês (`audit_logs_YYYY_MM`, com uma partição padrão), e o job diário cria as partições do mês atual e dos dois seguintes. Retenção padrão: 365 dias.
+Append-only: nenhum papel altera um registro (`DR030`, até o `postgres`), e o `service_role` só lê e insere. Só a retenção (#29, com `soren.retention = on` na transação) e a exclusão da própria Organização apagam. A tabela é particionada por mês (`audit_logs_YYYY_MM`, com uma partição padrão), e o job diário cria as partições do mês atual e dos dois seguintes. Retenção padrão: 365 dias.

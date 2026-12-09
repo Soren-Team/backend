@@ -3,9 +3,10 @@ import ssl
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.core.permissions import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.core.permissions import (
     GOVERN,
     IMPORT_LOGS,
     MANAGE_CONNECTORS,
@@ -13,17 +14,16 @@ from aid_api.core.permissions import (
     OPERATE,
     VIEW,
 )
-from aid_api.main import create_app
-from aid_api.orgs.mailer import Mailer, SmtpMailer, get_mailer
-from aid_api.orgs.repo import (
+from soren_api.main import create_app
+from soren_api.orgs.mailer import Mailer, SmtpMailer, get_mailer
+from soren_api.orgs.repo import (
     Deliver,
     MemberRepository,
     get_member_repository,
     last_owner,
     translate,
 )
-from aid_api.orgs.schemas import Invitation, Member
-from fastapi.testclient import TestClient
+from soren_api.orgs.schemas import Invitation, Member
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
@@ -172,7 +172,7 @@ def test_convite_guarda_so_o_hash_e_envia_o_token_no_fragmento() -> None:
     email, organization, url = mailer.sent[0]
     assert (email, organization) == ("carla@acme.test", "Acme")
     prefix, token = url.split("#")
-    assert prefix.endswith("/doctor/invitations/accept")
+    assert prefix.endswith("/app/invitations/accept")
     assert len(repository.token_hashes[0]) == 64
     assert token not in repository.token_hashes[0]
 

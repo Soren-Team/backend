@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from aid_diagnosis_engine.rules import RULES, RULESET_VERSION, rule
-from aid_diagnosis_engine.rules.base import EventView, ExecutionView
+from soren_diagnosis_engine.rules import RULES, RULESET_VERSION, rule
+from soren_diagnosis_engine.rules.base import EventView, ExecutionView
 
 T0 = datetime(2026, 11, 2, 14, 2, tzinfo=UTC)
 

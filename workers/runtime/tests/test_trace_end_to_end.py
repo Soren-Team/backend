@@ -1,5 +1,5 @@
 """Critério de aceite do ticket #34: um Evento injetado é rastreável da API até a gravação em
-`doctor.events` num único trace (API → outbox → relay → RabbitMQ → worker de ingestão)."""
+`soren.events` num único trace (API → outbox → relay → RabbitMQ → worker de ingestão)."""
 
 import base64
 import hashlib
@@ -14,14 +14,14 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_connectors.base import stable_uuid7
-from aid_observability.tracing import traceparent, tracer
-from aid_relay.relay import Stats, publish_batch
 from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from soren_connectors.base import stable_uuid7
+from soren_observability.tracing import traceparent, tracer
+from soren_relay.relay import Stats, publish_batch
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -54,23 +54,23 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 @pytest_asyncio.fixture
 async def ingestion(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
     ids = {"tenant": str(uuid4()), "integration": str(uuid4()), "token_id": str(uuid4())}
-    ids["token"] = "aid_ing_" + secrets.token_urlsafe(32)
+    ids["token"] = "soren_ing_" + secrets.token_urlsafe(32)
     async with engine.begin() as connection:
         for sql, params in (
             (
                 "insert into public.organizations (id, name, slug) values (:t, 'Trace', :s)",
                 {"t": ids["tenant"], "s": f"trace-{ids['tenant'][:8]}"},
             ),
-            ("insert into doctor.tenants (id) values (:t)", {"t": ids["tenant"]}),
+            ("insert into soren.tenants (id) values (:t)", {"t": ids["tenant"]}),
             (
-                "insert into doctor.integrations (id, tenant_id, name, source_system,"
+                "insert into soren.integrations (id, tenant_id, name, source_system,"
                 " target_system, environment) values (:i, :t, 'Pedidos', 'salesforce', 'sap',"
                 " 'prd')",
                 {"i": ids["integration"], "t": ids["tenant"]},
             ),
             (
-                "insert into doctor.ingestion_tokens (id, tenant_id, name, integration_id,"
-                " token_hash, prefix) values (:k, :t, 'trace', :i, :h, 'aid_ing_trac')",
+                "insert into soren.ingestion_tokens (id, tenant_id, name, integration_id,"
+                " token_hash, prefix) values (:k, :t, 'trace', :i, :h, 'soren_ing_trac')",
                 {
                     "k": ids["token_id"],
                     "t": ids["tenant"],
@@ -78,13 +78,13 @@ async def ingestion(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
                     "h": hashlib.sha256(ids["token"].encode()).hexdigest(),
                 },
             ),
-            ("select doctor.ensure_event_partition(now()::date)", {}),
+            ("select soren.ensure_event_partition(now()::date)", {}),
         ):
             await connection.execute(text(sql), params)
     yield ids
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.tenants where id = :t"), {"t": ids["tenant"]}
+            text("delete from soren.tenants where id = :t"), {"t": ids["tenant"]}
         )
         await connection.execute(
             text("delete from public.organizations where id = :t"), {"t": ids["tenant"]}
@@ -101,10 +101,10 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
     monkeypatch.setattr(trace, "_TRACER_PROVIDER", provider)
     monkeypatch.setenv("SUPABASE_DB_URL", URL)
     monkeypatch.setenv("HMAC_MASTER_KEY", KEY)
-    from aid_api.core import db
-    from aid_api.main import create_app as api_app
-    from aid_ingestion import handlers as ingestion_handlers
-    from aid_worker.main import handlers_for
+    from soren_api.core import db
+    from soren_api.main import create_app as api_app
+    from soren_ingestion import handlers as ingestion_handlers
+    from soren_worker.main import handlers_for
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     monkeypatch.setattr(ingestion_handlers, "engine", lambda: engine)
@@ -141,7 +141,7 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
             await connection.execute(
                 text(
                     "select id, tenant_id::text, topic, payload, traceparent"
-                    " from doctor.outbox_messages where tenant_id = cast(:t as uuid)"
+                    " from soren.outbox_messages where tenant_id = cast(:t as uuid)"
                     " and topic = 'ingestion.raw'"
                 ),
                 {"t": ingestion["tenant"]},
@@ -157,9 +157,9 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
     topic, data, attributes = publisher.sent[0]
     assert attributes["traceparent"] == rows[0].traceparent
 
-    # 4. O worker de ingestão recebe a mensagem e grava em doctor.events no mesmo trace.
+    # 4. O worker de ingestão recebe a mensagem e grava em soren.events no mesmo trace.
     EXPORTER.clear()
-    from aid_worker.main import Message, process
+    from soren_worker.main import Message, process
 
     message = Message(
         messageId="m-trace",
@@ -170,10 +170,10 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
     assert handled is True
     spans = {span.name: span for span in EXPORTER.get_finished_spans()}
     assert f"{spans['consume ingestion.raw'].context.trace_id:032x}" == trace_id
-    assert f"{spans['doctor.events insert'].context.trace_id:032x}" == trace_id
+    assert f"{spans['soren.events insert'].context.trace_id:032x}" == trace_id
     async with engine.begin() as connection:
         stored = await connection.scalar(
-            text("select count(*) from doctor.events where tenant_id = cast(:t as uuid)"),
+            text("select count(*) from soren.events where tenant_id = cast(:t as uuid)"),
             {"t": ingestion["tenant"]},
         )
     assert stored == 1

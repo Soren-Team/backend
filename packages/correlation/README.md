@@ -1,4 +1,4 @@
-# aid-correlation
+# soren-correlation
 
 Agrupa Eventos de uma Organização em Execuções (ticket #17), sem banco nem rede: o worker
 `correlation` carrega os Eventos, chama `Correlator.correlate` e grava o resultado.

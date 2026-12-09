@@ -2,7 +2,7 @@ import io
 import zipfile
 
 import pytest
-from aid_knowledge.extract import DOCX, PDF, ExtractionError, extract_text
+from soren_knowledge.extract import DOCX, PDF, ExtractionError, extract_text
 
 
 def pdf(text: str) -> bytes:

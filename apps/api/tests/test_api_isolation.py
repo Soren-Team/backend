@@ -10,11 +10,11 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.rate_limit import TokenBucketLimiter, get_limiter
-from aid_api.core.storage import Storage, get_storage
-from aid_api.main import create_app
-from aid_api.orgs.mailer import Mailer, get_mailer
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.rate_limit import TokenBucketLimiter, get_limiter
+from soren_api.core.storage import Storage, get_storage
+from soren_api.main import create_app
+from soren_api.orgs.mailer import Mailer, get_mailer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -155,7 +155,7 @@ class Untouched(Storage, Mailer):
         return "https://storage.test"
 
     async def sign_download(
-        self, token: str, path: str, seconds: int, bucket: str = "doctor-raw-logs"
+        self, token: str, path: str, seconds: int, bucket: str = "soren-raw-logs"
     ) -> str:
         self.calls.append(f"download {path}")
         return "https://storage.test"
@@ -223,74 +223,74 @@ async def seed(engine: AsyncEngine) -> dict[str, str]:
         " 'authenticated', :email_b)",
         "insert into public.organizations (id, name, slug) values (:a, 'A', :slug_a),"
         " (:tenant, 'B', :slug_b)",
-        "insert into doctor.tenants (id) values (:a), (:tenant)",
+        "insert into soren.tenants (id) values (:a), (:tenant)",
         "insert into public.organization_members (org_id, user_id, role)"
         " values (:a, :user_a, 'member'), (:tenant, :user_b, 'member')",
-        "insert into doctor.memberships (tenant_id, user_id, role) values (:a, :user_a, 'owner')",
-        "insert into doctor.memberships (id, tenant_id, user_id, role)"
+        "insert into soren.memberships (tenant_id, user_id, role) values (:a, :user_a, 'owner')",
+        "insert into soren.memberships (id, tenant_id, user_id, role)"
         " values (:membership, :tenant, :user_b, 'owner')",
-        "insert into doctor.invitations (id, tenant_id, email, role, token_hash, invited_by)"
+        "insert into soren.invitations (id, tenant_id, email, role, token_hash, invited_by)"
         " values (:invitation, :tenant, 'novo@b.test', 'viewer', repeat('e', 64), :user_b)",
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:integration, :tenant, 'Notas', 'sap', 'gcp', 'prd'),"
         " (:own_integration, :a, 'Pedidos', 'salesforce', 'sap', 'prd')",
-        "insert into doctor.incidents (id, tenant_id, integration_id, title, category, severity,"
+        "insert into soren.incidents (id, tenant_id, integration_id, title, category, severity,"
         " rule_code, rule_version, first_seen_at, last_seen_at, execution_count) values"
         " (:own_incident, :a, :own_integration, 'Timeout A', 'TIMEOUT', 'high', 'INT-003',"
         " '2026.10.1', now(), now(), 1)",
-        "insert into doctor.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
+        "insert into soren.raw_log_objects (id, tenant_id, storage_path, sha256, size_bytes,"
         " source) values (:raw_log, :tenant, :path, repeat('a', 64), 10, 'api')",
-        "insert into doctor.imports (id, tenant_id, integration_id, filename, size_bytes, sha256)"
+        "insert into soren.imports (id, tenant_id, integration_id, filename, size_bytes, sha256)"
         " values (:import, :tenant, :integration, 'logs.ndjson', 10, repeat('b', 64))",
-        "insert into doctor.ingestion_tokens (id, tenant_id, name, integration_id, token_hash,"
-        " prefix) values (:token, :tenant, 'Token', :integration, repeat('c', 64), 'aid_test')",
-        "insert into doctor.connectors (id, tenant_id, integration_id, provider, name)"
+        "insert into soren.ingestion_tokens (id, tenant_id, name, integration_id, token_hash,"
+        " prefix) values (:token, :tenant, 'Token', :integration, repeat('c', 64), 'soren_test')",
+        "insert into soren.connectors (id, tenant_id, integration_id, provider, name)"
         " values (:connector, :tenant, :integration, 'gcp', 'Cloud Logging')",
-        "select doctor.ensure_event_partition('2026-11-02')",
-        "insert into doctor.executions (id, tenant_id, integration_id, first_event_at,"
+        "select soren.ensure_event_partition('2026-11-02')",
+        "insert into soren.executions (id, tenant_id, integration_id, first_event_at,"
         " last_event_at) values (:execution, :tenant, :integration, '2026-11-02T14:00:00Z',"
         " '2026-11-02T14:00:30Z')",
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, execution_ref, raw_log_object_id) values"
         " (:event, :tenant, :integration, '2026-11-02T14:00:10Z', '1.0', '{}', 'BAPI', 'ERROR',"
         " 'dedup-isolamento', :execution, :raw_log)",
-        "insert into doctor.incidents (id, tenant_id, integration_id, title, category, severity,"
+        "insert into soren.incidents (id, tenant_id, integration_id, title, category, severity,"
         " rule_code, rule_version, first_seen_at, last_seen_at, execution_count, status,"
         " resolved_at, resolution_note) values (:incident, :tenant, :integration, 'Timeout',"
         " 'TIMEOUT', 'high', 'INT-003', '2026.10.1', now(), now(), 1, 'resolved', now(),"
         " 'Gateway ajustado.')",
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, status, stage,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, status, stage,"
         " requested_mode, mode, processing_key, published_at) values (:diagnosis, :tenant,"
         " :incident, 1, 'published', 'done', 'hybrid', 'hybrid', 'k', now())",
-        "insert into doctor.diagnosis_feedback (tenant_id, diagnosis_id, reviewer_id, verdict)"
+        "insert into soren.diagnosis_feedback (tenant_id, diagnosis_id, reviewer_id, verdict)"
         " values (:tenant, :diagnosis, :user_b, 'accepted')",
-        "insert into doctor.notification_channels (id, tenant_id, type, name, config)"
+        "insert into soren.notification_channels (id, tenant_id, type, name, config)"
         " values (:channel, :tenant, 'email', 'Gestores', '{}')",
-        "insert into doctor.alert_rules (id, tenant_id, name, conditions, channels)"
+        "insert into soren.alert_rules (id, tenant_id, name, conditions, channels)"
         " values (:alert_rule, :tenant, 'Falhas', '{\"type\": \"connector_failing\"}', '[]')",
-        "insert into doctor.push_subscriptions (id, tenant_id, user_id, endpoint, p256dh, auth)"
+        "insert into soren.push_subscriptions (id, tenant_id, user_id, endpoint, p256dh, auth)"
         " values (:push, :tenant, :user_b, 'https://fcm.googleapis.com/fcm/send/b',"
         " repeat('p', 87), repeat('a', 22))",
-        "insert into doctor.webhooks (id, tenant_id, name, url, events, secret_id)"
-        " values (:webhook, :tenant, 'ITSM', 'https://itsm.varejo.test/aid',"
+        "insert into soren.webhooks (id, tenant_id, name, url, events, secret_id)"
+        " values (:webhook, :tenant, 'ITSM', 'https://itsm.varejo.test/soren',"
         " array['incident.opened'], gen_random_uuid())",
-        "insert into doctor.webhook_deliveries (id, tenant_id, webhook_id, event, subject)"
+        "insert into soren.webhook_deliveries (id, tenant_id, webhook_id, event, subject)"
         " values (:webhook_delivery, :tenant, :webhook, 'incident.opened', '{}')",
-        "insert into doctor.sso_domains (id, tenant_id, domain)"
+        "insert into soren.sso_domains (id, tenant_id, domain)"
         " values (:sso_domain, :tenant, :sso_domain_name)",
-        "insert into doctor.correlation_mappings (id, tenant_id, integration_id, name, keys)"
+        "insert into soren.correlation_mappings (id, tenant_id, integration_id, name, keys)"
         " values (:mapping, :tenant, :integration, 'Pedido',"
         ' \'[{"system": "sap", "field": "execution_id"}]\')',
-        "insert into doctor.agents (id, tenant_id, integration_id, name, registration_token_hash,"
+        "insert into soren.agents (id, tenant_id, integration_id, name, registration_token_hash,"
         " registration_expires_at) values (:agent, :tenant, :integration, 'Agente',"
         " repeat('a', 64), now() + interval '1 day')",
-        "insert into doctor.reports (id, tenant_id, incident_id, diagnosis_id, format, status,"
+        "insert into soren.reports (id, tenant_id, incident_id, diagnosis_id, format, status,"
         " storage_path, content_sha256, processing_key) values (:report, :tenant, :incident,"
         " :diagnosis, 'pdf', 'ready', :report_path, repeat('c', 64), 'r')",
-        "insert into doctor.report_shares (id, tenant_id, report_id, token_hash, download_url,"
+        "insert into soren.report_shares (id, tenant_id, report_id, token_hash, download_url,"
         " expires_at) values (:share, :tenant, :report, repeat('d', 64), 'https://s.test/r',"
         " now() + interval '1 day')",
-        "insert into doctor.knowledge_documents (id, tenant_id, title, source, storage_path,"
+        "insert into soren.knowledge_documents (id, tenant_id, title, source, storage_path,"
         " content_type, size_bytes) values (:document, :tenant, 'Runbook', 'upload', :doc_path,"
         " 'text/markdown', 10)",
     ]
@@ -312,10 +312,10 @@ async def seed(engine: AsyncEngine) -> dict[str, str]:
 
 
 async def drop(engine: AsyncEngine, ids: dict[str, str]) -> None:
-    # Toda tabela de tenant referencia doctor.tenants com on delete cascade.
+    # Toda tabela de tenant referencia soren.tenants com on delete cascade.
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.tenants where id in (:a, :b)"),
+            text("delete from soren.tenants where id in (:a, :b)"),
             {"a": ids["a"], "b": ids["tenant"]},
         )
         await connection.execute(
@@ -334,7 +334,7 @@ async def snapshot(engine: AsyncEngine, tenant: str) -> dict[str, str]:
         tables = (
             await connection.execute(
                 text(
-                    "select c.relname from pg_class c where c.relnamespace = 'doctor'::regnamespace"
+                    "select c.relname from pg_class c where c.relnamespace = 'soren'::regnamespace"
                     " and c.relkind in ('r', 'p') and not c.relispartition and exists (select 1"
                     " from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id')"
                     " order by 1"
@@ -346,7 +346,7 @@ async def snapshot(engine: AsyncEngine, tenant: str) -> dict[str, str]:
             found[table] = await connection.scalar(
                 text(
                     f"select md5(coalesce(string_agg(to_jsonb(t)::text, '|'"  # noqa: S608
-                    f" order by to_jsonb(t)::text), '')) from doctor.{table} t"
+                    f" order by to_jsonb(t)::text), '')) from soren.{table} t"
                     " where tenant_id = cast(:t as uuid)"
                 ),
                 {"t": tenant},
@@ -359,7 +359,7 @@ async def snapshot(engine: AsyncEngine, tenant: str) -> dict[str, str]:
 async def test_recurso_de_outra_organizacao_responde_404(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import aid_api.core.db as db
+    import soren_api.core.db as db
 
     ids = await seed(engine)
     try:
@@ -444,7 +444,7 @@ async def test_recurso_de_outra_organizacao_responde_404(
         assert await snapshot(engine, ids["tenant"]) == before
         async with engine.begin() as connection:
             assignee = await connection.scalar(
-                text("select assignee_id from doctor.incidents where id = :i"),
+                text("select assignee_id from soren.incidents where id = :i"),
                 {"i": ids["own_incident"]},
             )
         assert assignee is None

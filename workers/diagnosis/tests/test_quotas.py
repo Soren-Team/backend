@@ -10,11 +10,11 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from aid_db import platform_role
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_worker.diagnose import diagnose
-from aid_diagnosis_worker.evaluate import evaluate_execution
-from aid_diagnosis_worker.notify import notify_threshold
+from soren_db import platform_role
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_worker.diagnose import diagnose
+from soren_diagnosis_worker.evaluate import evaluate_execution
+from soren_diagnosis_worker.notify import notify_threshold
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -42,14 +42,14 @@ async def test_50_workers_em_paralelo_nao_perdem_incremento(
             async with engine.begin() as connection:
                 await platform_role(connection)
                 await connection.execute(
-                    text("select doctor.increment_usage(cast(:t as uuid), 'diagnoses_llm', 1)"),
+                    text("select soren.increment_usage(cast(:t as uuid), 'diagnoses_llm', 1)"),
                     {"t": tenant["tenant"]},
                 )
 
     await asyncio.gather(*(worker() for _ in range(50)))
     used = await scalar(
         engine,
-        "select doctor.current_usage(cast(:t as uuid), 'diagnoses_llm')",
+        "select soren.current_usage(cast(:t as uuid), 'diagnoses_llm')",
         t=tenant["tenant"],
     )
     assert used == 200
@@ -60,7 +60,7 @@ async def incident(engine: AsyncEngine, ids: dict[str, str]) -> str:
     execution = str(uuid4())
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, 'failed', :at, :at, 1,"
         " now())",
         at=AT,
@@ -70,7 +70,7 @@ async def incident(engine: AsyncEngine, ids: dict[str, str]) -> str:
     )
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, execution_ref, correlated_by)"
         " values (:id, :t, :i, :at, '1.0', '{}', 'BAPI', 'ERROR', :d, cast(:e as jsonb), :x,"
         " 'execution_id')",
@@ -93,19 +93,19 @@ async def test_sem_cota_de_ia_o_diagnostico_roda_so_com_regras(
 ) -> None:
     await run(
         engine,
-        "select doctor.ensure_event_partition(now()::date)",
+        "select soren.ensure_event_partition(now()::date)",
     )
     target = await incident(engine, tenant)
     await run(
         engine,
-        "insert into doctor.usage_records (tenant_id, resource, period_start, quantity) values"
-        " (:t, 'diagnoses_llm', doctor.usage_period('diagnoses_llm'), 1000)",
+        "insert into soren.usage_records (tenant_id, resource, period_start, quantity) values"
+        " (:t, 'diagnoses_llm', soren.usage_period('diagnoses_llm'), 1000)",
         t=tenant["tenant"],
     )
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 1, 'hybrid', 'hybrid', :k)",
         d=diagnosis,
         t=tenant["tenant"],
@@ -121,7 +121,7 @@ async def test_sem_cota_de_ia_o_diagnostico_roda_so_com_regras(
         row = (
             await connection.execute(
                 text(
-                    "select mode, verification_notes from doctor.diagnoses"
+                    "select mode, verification_notes from soren.diagnoses"
                     " where id = cast(:d as uuid)"
                 ),
                 {"d": diagnosis},
@@ -136,12 +136,12 @@ async def test_sem_cota_de_ia_o_diagnostico_roda_so_com_regras(
 async def test_diagnostico_com_llm_registra_tokens_e_consome_a_cota(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    await run(engine, "select doctor.ensure_event_partition(now()::date)")
+    await run(engine, "select soren.ensure_event_partition(now()::date)")
     target = await incident(engine, tenant)
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 1, 'hybrid', 'hybrid', :k)",
         d=diagnosis,
         t=tenant["tenant"],
@@ -165,14 +165,14 @@ async def test_diagnostico_com_llm_registra_tokens_e_consome_a_cota(
         usage = (
             await connection.execute(
                 text(
-                    "select provider, input_tokens > 0 as billed from doctor.usage_llm"
+                    "select provider, input_tokens > 0 as billed from soren.usage_llm"
                     " where diagnosis_id = cast(:d as uuid)"
                 ),
                 {"d": diagnosis},
             )
         ).one()
         used = await connection.scalar(
-            text("select doctor.current_usage(cast(:t as uuid), 'diagnoses_llm')"),
+            text("select soren.current_usage(cast(:t as uuid), 'diagnoses_llm')"),
             {"t": tenant["tenant"]},
         )
     assert (usage.provider, usage.billed, used) == ("fake", True, 1)
@@ -206,7 +206,7 @@ async def test_aviso_de_cota_vai_para_owner_e_admin(
     )
     await run(
         engine,
-        "insert into doctor.memberships (tenant_id, user_id, role) values (:t, :u, 'owner')",
+        "insert into soren.memberships (tenant_id, user_id, role) values (:t, :u, 'owner')",
         t=tenant["tenant"],
         u=owner,
     )
@@ -219,7 +219,7 @@ async def test_aviso_de_cota_vai_para_owner_e_admin(
         assert "Cota de diagnósticos com ia no mês atingida" in subject
         assert "só com as Regras" in body
     finally:
-        await run(engine, "delete from doctor.memberships where user_id = :u", u=owner)
+        await run(engine, "delete from soren.memberships where user_id = :u", u=owner)
         await run(engine, "delete from public.organization_members where user_id = :u", u=owner)
         await run(engine, "delete from auth.users where id = :u", u=owner)
 
@@ -228,19 +228,19 @@ async def test_aviso_de_cota_vai_para_owner_e_admin(
 async def test_reserva_da_cota_de_ia_em_paralelo_nao_passa_do_limite(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    await run(engine, "select doctor.ensure_event_partition(now()::date)")
+    await run(engine, "select soren.ensure_event_partition(now()::date)")
     target = await incident(engine, tenant)
     await run(
         engine,
-        "insert into doctor.usage_records (tenant_id, resource, period_start, quantity) values"
-        " (:t, 'diagnoses_llm', doctor.usage_period('diagnoses_llm'), 990)",
+        "insert into soren.usage_records (tenant_id, resource, period_start, quantity) values"
+        " (:t, 'diagnoses_llm', soren.usage_period('diagnoses_llm'), 990)",
         t=tenant["tenant"],
     )
     diagnoses = [str(uuid4()) for _ in range(50)]
     for version, diagnosis in enumerate(diagnoses, 1):
         await run(
             engine,
-            "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
+            "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
             " mode, processing_key) values (:d, :t, :i, :v, 'hybrid', 'hybrid', :k)",
             d=diagnosis,
             t=tenant["tenant"],
@@ -255,8 +255,7 @@ async def test_reserva_da_cota_de_ia_em_paralelo_nao_passa_do_limite(
             return bool(
                 await connection.scalar(
                     text(
-                        "select doctor.reserve_llm_quota(cast(:t as uuid), cast(:d as uuid),"
-                        " 'fake')"
+                        "select soren.reserve_llm_quota(cast(:t as uuid), cast(:d as uuid), 'fake')"
                     ),
                     {"t": tenant["tenant"], "d": diagnosis},
                 )
@@ -266,14 +265,14 @@ async def test_reserva_da_cota_de_ia_em_paralelo_nao_passa_do_limite(
     assert sum(results) == 10
     used = await scalar(
         engine,
-        "select doctor.current_usage(cast(:t as uuid), 'diagnoses_llm')",
+        "select soren.current_usage(cast(:t as uuid), 'diagnoses_llm')",
         t=tenant["tenant"],
     )
     assert used == 1000
 
 
 def test_tabela_de_precos_invalida_nao_atrapalha() -> None:
-    from aid_diagnosis_worker.diagnose import load_prices
+    from soren_diagnosis_worker.diagnose import load_prices
 
     assert load_prices("{nao e json") == {}
     assert load_prices(

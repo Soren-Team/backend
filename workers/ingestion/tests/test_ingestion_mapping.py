@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 
 import pytest
-from aid_contracts.events import validate_event
-from aid_ingestion.mapping import RejectedLineError, to_event
+from soren_contracts.events import validate_event
+from soren_ingestion.mapping import RejectedLineError, to_event
 
 INTEGRATION = "00000000-0000-4000-8000-0000000001a1"
 SOURCE = {"provider": "manual", "service": "importacao", "resource": "import:abc"}

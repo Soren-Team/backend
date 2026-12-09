@@ -1,7 +1,7 @@
 from uuid import UUID
 
 import pytest
-from aid_security import Sanitizer, derive_tenant_key, reference_hmac
+from soren_security import Sanitizer, derive_tenant_key, reference_hmac
 
 MASTER = b"chave-mestre-de-teste-com-32-bytes!!"
 TENANT_A = UUID("00000000-0000-4000-8000-00000000ac01")
@@ -23,7 +23,7 @@ def test_busca_normaliza_espacos_nas_pontas() -> None:
 
 
 def test_hkdf_segue_o_vetor_do_rfc_5869() -> None:
-    from aid_security.references import hkdf_sha256
+    from soren_security.references import hkdf_sha256
 
     okm = hkdf_sha256(
         ikm=bytes.fromhex("0b" * 22),

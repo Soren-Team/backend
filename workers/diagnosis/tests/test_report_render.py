@@ -4,7 +4,7 @@ import hashlib
 from datetime import UTC, datetime
 from typing import Any
 
-from aid_diagnosis_worker.report_render import ReportData, render
+from soren_diagnosis_worker.report_render import ReportData, render
 
 AT = datetime(2026, 10, 29, 18, 10, tzinfo=UTC)
 

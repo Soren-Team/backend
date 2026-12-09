@@ -3,7 +3,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Database = {
 
-  "doctor": {
+  "soren": {
           Tables: {
             "agents": {
                   Row: {
@@ -2090,7 +2090,7 @@ isOneToOne: false
 { Args: { "integration": string,"sha": string,"tenant": string }; Returns: string
                            },
 "incident_snapshot":
-{ Args: { "incident": Omit<Database["doctor"]['Tables']["incidents"]['Row'], Database["doctor"]['Tables']["incidents"]['ComputedFields']> }; Returns: Json
+{ Args: { "incident": Omit<Database["soren"]['Tables']["incidents"]['Row'], Database["soren"]['Tables']["incidents"]['ComputedFields']> }; Returns: Json
                            },
 "increment_usage":
 { Args: { "amount": number,"resource": string,"tenant": string }; Returns: number
@@ -2280,7 +2280,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "require_other_owner":
-{ Args: { "membership": Omit<Database["doctor"]['Tables']["memberships"]['Row'], Database["doctor"]['Tables']["memberships"]['ComputedFields']> }; Returns: undefined
+{ Args: { "membership": Omit<Database["soren"]['Tables']["memberships"]['Row'], Database["soren"]['Tables']["memberships"]['ComputedFields']> }; Returns: undefined
                            },
 "require_sso_owner":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -2476,7 +2476,7 @@ isOneToOne: false
 
 type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "doctor">]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "soren">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -2580,7 +2580,7 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "doctor": {
+  "soren": {
           Enums: {
 
           }

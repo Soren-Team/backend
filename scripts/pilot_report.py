@@ -98,7 +98,7 @@ async def measure(url: str, tenant: str, since: datetime, until: datetime) -> di
                         " f.correct_category is not null and f.correct_category <> coalesce("
                         "   d.classification, '') as category,"
                         " f.correct_cause is not null as cause, f.time_to_review_s as took"
-                        " from doctor.diagnosis_feedback f join doctor.diagnoses d"
+                        " from soren.diagnosis_feedback f join soren.diagnoses d"
                         " on d.tenant_id = f.tenant_id and d.id = f.diagnosis_id"
                         " where f.tenant_id = cast(:t as uuid)"
                         " and f.created_at >= :since and f.created_at < :until"
@@ -111,12 +111,12 @@ async def measure(url: str, tenant: str, since: datetime, until: datetime) -> di
                 await connection.execute(
                     text(
                         "select count(*), count(*) filter (where exists ("
-                        "   select 1 from doctor.diagnosis_evidence e"
+                        "   select 1 from soren.diagnosis_evidence e"
                         "   where e.tenant_id = d.tenant_id and e.diagnosis_id = d.id"
                         # Registro da própria Organização; a Base global não conta.
                         "   and coalesce(e.event_id, e.raw_log_object_id, e.chunk_id,"
                         "   e.rule_match_id) is not null))"
-                        " from doctor.diagnoses d where d.tenant_id = cast(:t as uuid)"
+                        " from soren.diagnoses d where d.tenant_id = cast(:t as uuid)"
                         # Inconclusivo e falha do LLM podem não ter Evidência de propósito.
                         " and d.status = 'published'"
                         " and d.published_at >= :since and d.published_at < :until"
@@ -128,7 +128,7 @@ async def measure(url: str, tenant: str, since: datetime, until: datetime) -> di
                 await connection.execute(
                     text(
                         "select avg(extract(epoch from resolved_at - first_seen_at) / 60),"
-                        " count(*) from doctor.incidents where tenant_id = cast(:t as uuid)"
+                        " count(*) from soren.incidents where tenant_id = cast(:t as uuid)"
                         " and status = 'resolved' and resolved_at >= :since"
                         " and resolved_at < :until"
                         # Só os que começaram no piloto: o histórico importado puxaria a média.
@@ -138,18 +138,16 @@ async def measure(url: str, tenant: str, since: datetime, until: datetime) -> di
                 )
             ).one()
             baseline = await connection.scalar(
-                text(
-                    "select mttr_baseline_minutes from doctor.tenants where id = cast(:t as uuid)"
-                ),
+                text("select mttr_baseline_minutes from soren.tenants where id = cast(:t as uuid)"),
                 params,
             )
             # Evidência de Evento sem o Evento na própria Organização (pela chave, com índice).
             # A FK composta impede o vazamento; o número comprova sem varrer outros tenants.
             leaks = await connection.scalar(
                 text(
-                    "select count(*) from doctor.diagnosis_evidence e"
+                    "select count(*) from soren.diagnosis_evidence e"
                     " where e.tenant_id = cast(:t as uuid) and e.event_id is not null"
-                    " and not exists (select 1 from doctor.events v"
+                    " and not exists (select 1 from soren.events v"
                     "   where v.tenant_id = e.tenant_id and v.id = e.event_id"
                     "   and v.timestamp = e.event_timestamp)"
                 ),
@@ -157,7 +155,7 @@ async def measure(url: str, tenant: str, since: datetime, until: datetime) -> di
             )
             automatic = await connection.scalar(
                 text(
-                    "select count(*) from doctor.audit_logs where tenant_id = cast(:t as uuid)"
+                    "select count(*) from soren.audit_logs where tenant_id = cast(:t as uuid)"
                     " and occurred_at >= :since and occurred_at < :until"
                     " and actor_type in ('system', 'worker')"
                     " and (resource_type = 'recommendation' or action like '%.executed')"

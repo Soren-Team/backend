@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from aid_correlation import IdentifierMap, MappingError, cross_keys, dump_keys, parse_keys
+from soren_correlation import IdentifierMap, MappingError, cross_keys, dump_keys, parse_keys
 
 MAP = "00000000-0000-4000-8000-00000000ma01"
 KEYS = parse_keys(

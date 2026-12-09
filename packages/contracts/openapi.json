@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Integration AI Doctor API",
+    "title": "Soren API",
     "version": "0.0.0"
   },
   "paths": {
@@ -177,7 +177,7 @@
       "post": {
         "tags": ["orgs"],
         "summary": "Enable Organization",
-        "description": "Ativa o Doctor numa Organização que já existe no jayv-coder (só o owner de lá).",
+        "description": "Ativa o Soren numa Organização que já existe no jayv-coder (só o owner de lá).",
         "operationId": "enable_organization_api_v1_orgs__tenant_id__enable_post",
         "parameters": [
           {
@@ -2362,7 +2362,7 @@
             }
           },
           {
-            "name": "x-aid-timestamp",
+            "name": "x-soren-timestamp",
             "in": "header",
             "required": false,
             "schema": {
@@ -2374,11 +2374,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Timestamp"
+              "title": "X-Soren-Timestamp"
             }
           },
           {
-            "name": "x-aid-signature",
+            "name": "x-soren-signature",
             "in": "header",
             "required": false,
             "schema": {
@@ -2390,7 +2390,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Signature"
+              "title": "X-Soren-Signature"
             }
           }
         ],
@@ -2445,7 +2445,7 @@
             }
           },
           {
-            "name": "x-aid-timestamp",
+            "name": "x-soren-timestamp",
             "in": "header",
             "required": false,
             "schema": {
@@ -2457,11 +2457,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Timestamp"
+              "title": "X-Soren-Timestamp"
             }
           },
           {
-            "name": "x-aid-signature",
+            "name": "x-soren-signature",
             "in": "header",
             "required": false,
             "schema": {
@@ -2473,7 +2473,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Signature"
+              "title": "X-Soren-Signature"
             }
           }
         ],
@@ -2525,7 +2525,7 @@
             }
           },
           {
-            "name": "x-aid-timestamp",
+            "name": "x-soren-timestamp",
             "in": "header",
             "required": false,
             "schema": {
@@ -2537,11 +2537,11 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Timestamp"
+              "title": "X-Soren-Timestamp"
             }
           },
           {
-            "name": "x-aid-signature",
+            "name": "x-soren-signature",
             "in": "header",
             "required": false,
             "schema": {
@@ -2553,7 +2553,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Aid-Signature"
+              "title": "X-Soren-Signature"
             }
           }
         ],
@@ -3411,7 +3411,7 @@
       "get": {
         "tags": ["alerts"],
         "summary": "Push Key",
-        "description": "Chave pública VAPID para o navegador assinar o push (`AID_VAPID_PUBLIC_KEY`).",
+        "description": "Chave pública VAPID para o navegador assinar o push (`SOREN_VAPID_PUBLIC_KEY`).",
         "operationId": "push_key_api_v1_push_key_get",
         "parameters": [
           {
@@ -9736,7 +9736,7 @@
         "type": "object",
         "required": ["id", "name", "slug", "coder_role"],
         "title": "AvailableOrganization",
-        "description": "Organização do jayv-coder de quem pede, ainda sem o Doctor (ADR-0025): o owner a ativa."
+        "description": "Organização do jayv-coder de quem pede, ainda sem o Soren (ADR-0025): o owner a ativa."
       },
       "Bucket": {
         "properties": {
@@ -11000,7 +11000,7 @@
         "type": "object",
         "required": ["segment", "llm_provider", "dpa_accepted"],
         "title": "EnabledOrganization",
-        "description": "O que o Doctor pede para ativar numa Organização que já existe: nome e identificador são\nos do jayv-coder."
+        "description": "O que o Soren pede para ativar numa Organização que já existe: nome e identificador são\nos do jayv-coder."
       },
       "EventDetail": {
         "properties": {

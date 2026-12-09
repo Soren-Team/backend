@@ -8,11 +8,11 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from aid_diagnosis_engine.llm.base import LLMUnavailableError
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_engine.rules import RULESET_VERSION
-from aid_diagnosis_worker.diagnose import DbLoader, diagnose, open_automatic
-from aid_diagnosis_worker.evaluate import evaluate_execution
+from soren_diagnosis_engine.llm.base import LLMUnavailableError
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_engine.rules import RULESET_VERSION
+from soren_diagnosis_worker.diagnose import DbLoader, diagnose, open_automatic
+from soren_diagnosis_worker.evaluate import evaluate_execution
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -36,7 +36,7 @@ async def incident_with_timeout(engine: AsyncEngine, ids: dict[str, str]) -> dic
     execution, event = str(uuid4()), str(uuid4())
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, 'failed', :at, :at, 1, now())",
         x=execution,
         t=ids["tenant"],
@@ -45,7 +45,7 @@ async def incident_with_timeout(engine: AsyncEngine, ids: dict[str, str]) -> dic
     )
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, execution_ref, correlated_by)"
         ' values (:id, :t, :i, :at, \'1.0\', \'{"provider": "sap", "service": "PI"}\','
         " 'BAPI_SALESORDER_CREATE', 'ERROR', :d, cast(:e as jsonb), :x, 'execution_id')",
@@ -61,7 +61,7 @@ async def incident_with_timeout(engine: AsyncEngine, ids: dict[str, str]) -> dic
     assert incident is not None
     [match] = await rows(
         engine,
-        "select id::text from doctor.rule_matches where execution_id = cast(:x as uuid)",
+        "select id::text from soren.rule_matches where execution_id = cast(:x as uuid)",
         x=execution,
     )
     return {"incident": incident, "event": event, "rule_match": match["id"]}
@@ -71,7 +71,7 @@ async def request(engine: AsyncEngine, ids: dict[str, str], incident: str, mode:
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 1, :m, :m, :k)",
         d=diagnosis,
         t=ids["tenant"],
@@ -115,7 +115,7 @@ async def test_exemplo_do_prd_e_tres_entregas_fazem_um_diagnostico(
         engine,
         "select status, stage, mode, classification, confidence::float, provider,"
         " duration_ms, published_at is not null as published, ruleset_version"
-        " from doctor.diagnoses where id = cast(:d as uuid)",
+        " from soren.diagnoses where id = cast(:d as uuid)",
         d=diagnosis,
     )
     assert dict(saved) == {
@@ -132,7 +132,7 @@ async def test_exemplo_do_prd_e_tres_entregas_fazem_um_diagnostico(
     assert saved["duration_ms"] is not None
     evidence = await rows(
         engine,
-        "select kind, coalesce(rule_match_id, event_id)::text as ref from doctor.diagnosis_evidence"
+        "select kind, coalesce(rule_match_id, event_id)::text as ref from soren.diagnosis_evidence"
         " where diagnosis_id = cast(:d as uuid) order by rank",
         d=diagnosis,
     )
@@ -142,7 +142,7 @@ async def test_exemplo_do_prd_e_tres_entregas_fazem_um_diagnostico(
     ]
     published = await rows(
         engine,
-        "select payload from doctor.outbox_messages where topic = 'diagnosis.published'"
+        "select payload from soren.outbox_messages where topic = 'diagnosis.published'"
         " and payload ->> 'diagnosis_id' = :d",
         d=diagnosis,
     )
@@ -161,10 +161,10 @@ async def test_evento_de_outra_organizacao_citado_pelo_llm_e_descartado(
         t=other["tenant"],
         s=f"b-{other['tenant'][:30]}",
     )
-    await run(engine, "insert into doctor.tenants (id) values (:t)", t=other["tenant"])
+    await run(engine, "insert into soren.tenants (id) values (:t)", t=other["tenant"])
     await run(
         engine,
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:i, :t, 'Notas SAP → GCP', 'sap', 'gcp', 'prd')",
         i=other["integration"],
         t=other["tenant"],
@@ -184,7 +184,7 @@ async def test_evento_de_outra_organizacao_citado_pelo_llm_e_descartado(
         ) == ("published")
         [saved] = await rows(
             engine,
-            "select verification_notes, confidence::float from doctor.diagnoses"
+            "select verification_notes, confidence::float from soren.diagnoses"
             " where id = cast(:d as uuid)",
             d=diagnosis,
         )
@@ -194,7 +194,7 @@ async def test_evento_de_outra_organizacao_citado_pelo_llm_e_descartado(
         )
         refs = await rows(
             engine,
-            "select event_id::text from doctor.diagnosis_evidence"
+            "select event_id::text from soren.diagnosis_evidence"
             " where diagnosis_id = cast(:d as uuid)",
             d=diagnosis,
         )
@@ -212,11 +212,11 @@ async def test_evento_de_outra_organizacao_citado_pelo_llm_e_descartado(
             "outbox_messages",
             "integrations",
         ):
-            await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=other["tenant"])  # noqa: S608
+            await run(engine, f"delete from soren.{table} where tenant_id = :t", t=other["tenant"])  # noqa: S608
         await run(
-            engine, "delete from doctor.incident_counters where tenant_id = :t", t=other["tenant"]
+            engine, "delete from soren.incident_counters where tenant_id = :t", t=other["tenant"]
         )
-        await run(engine, "delete from doctor.tenants where id = :t", t=other["tenant"])
+        await run(engine, "delete from soren.tenants where id = :t", t=other["tenant"])
         await run(engine, "delete from public.organizations where id = :t", t=other["tenant"])
 
 
@@ -235,7 +235,7 @@ async def test_llm_fora_publica_com_as_regras_e_rules_only_nao_chama_o_llm(
     rules_only = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 2, 'rules_only', 'rules_only', :k)",
         d=rules_only,
         t=tenant["tenant"],
@@ -250,8 +250,8 @@ async def test_llm_fora_publica_com_as_regras_e_rules_only_nao_chama_o_llm(
     assert silent.requests == []
     saved = await rows(
         engine,
-        "select status, mode, (select count(*) from doctor.diagnosis_evidence e"
-        " where e.diagnosis_id = d.id) as evidence from doctor.diagnoses d"
+        "select status, mode, (select count(*) from soren.diagnosis_evidence e"
+        " where e.diagnosis_id = d.id) as evidence from soren.diagnoses d"
         " where d.incident_id = cast(:i as uuid) order by version",
         i=found["incident"],
     )
@@ -280,7 +280,7 @@ async def test_falha_de_infraestrutura_devolve_a_fila(
             await diagnose(engine, {"diagnosis_id": diagnosis}, broken)
         [saved] = await rows(
             engine,
-            "select status, started_at from doctor.diagnoses where id = cast(:d as uuid)",
+            "select status, started_at from soren.diagnoses where id = cast(:d as uuid)",
             d=diagnosis,
         )
         # Volta à fila na hora (sem esperar o prazo de posse) para a próxima entrega.
@@ -290,9 +290,9 @@ async def test_falha_de_infraestrutura_devolve_a_fila(
     [saved] = await rows(
         engine,
         "select status, error, published_at is not null as published, attempts,"
-        " (select count(*) from doctor.outbox_messages o where o.topic = 'diagnosis.published'"
+        " (select count(*) from soren.outbox_messages o where o.topic = 'diagnosis.published'"
         " and o.payload ->> 'diagnosis_id' = :d) as announced"
-        " from doctor.diagnoses where id = cast(:d as uuid)",
+        " from soren.diagnoses where id = cast(:d as uuid)",
         d=diagnosis,
     )
     assert dict(saved) == {
@@ -312,13 +312,13 @@ async def test_automatico_so_com_a_opcao_ligada_e_incidente_critico(
     payload = {"incident_id": found["incident"]}
     await run(
         engine,
-        "update doctor.incidents set severity = 'critical' where id = cast(:i as uuid)",
+        "update soren.incidents set severity = 'critical' where id = cast(:i as uuid)",
         i=found["incident"],
     )
     assert await open_automatic(engine, payload) is None
     await run(
         engine,
-        "update doctor.tenants set auto_diagnose_critical = true where id = cast(:t as uuid)",
+        "update soren.tenants set auto_diagnose_critical = true where id = cast(:t as uuid)",
         t=tenant["tenant"],
     )
     created = await open_automatic(engine, payload)
@@ -326,7 +326,7 @@ async def test_automatico_so_com_a_opcao_ligada_e_incidente_critico(
     assert await open_automatic(engine, payload) is None
     queued = await rows(
         engine,
-        "select count(*) as n from doctor.outbox_messages where topic = 'diagnosis.requested'"
+        "select count(*) as n from soren.outbox_messages where topic = 'diagnosis.requested'"
         " and payload ->> 'diagnosis_id' = :d",
         d=created,
     )
@@ -337,7 +337,7 @@ async def test_automatico_so_com_a_opcao_ligada_e_incidente_critico(
 async def test_base_sem_embedding_segue_pelo_texto(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_diagnosis_engine.llm.base import LLMTransientError
+    from soren_diagnosis_engine.llm.base import LLMTransientError
 
     class NoEmbedding(FakeProvider):
         async def embed(self, texts: Any, *, input_type: Any) -> list[list[float]]:
@@ -353,7 +353,7 @@ async def test_base_sem_embedding_segue_pelo_texto(
 async def test_caso_corrigido_e_promovido_volta_no_proximo_diagnostico(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_diagnosis_worker.knowledge import index
+    from soren_diagnosis_worker.knowledge import index
 
     found = await incident_with_timeout(engine, tenant)
     document = str(uuid4())
@@ -364,7 +364,7 @@ async def test_caso_corrigido_e_promovido_volta_no_proximo_diagnostico(
     )
     await run(
         engine,
-        "insert into doctor.knowledge_documents (id, tenant_id, title, source, incident_id,"
+        "insert into soren.knowledge_documents (id, tenant_id, title, source, incident_id,"
         " content_type, size_bytes, status, body) values (:d, :t, 'INC-0001 · Timeout',"
         " 'incident', :i, 'text/markdown', 10, 'indexing', :b)",
         d=document,
@@ -384,13 +384,13 @@ async def test_caso_corrigido_e_promovido_volta_no_proximo_diagnostico(
     )
     chunks = await rows(
         engine,
-        "select content from doctor.knowledge_chunks where document_id = cast(:d as uuid)",
+        "select content from soren.knowledge_chunks where document_id = cast(:d as uuid)",
         d=document,
     )
     assert "joana@cliente.com.br" not in chunks[0]["content"]
     [stored] = await rows(
         engine,
-        "select body from doctor.knowledge_documents where id = cast(:d as uuid)",
+        "select body from soren.knowledge_documents where id = cast(:d as uuid)",
         d=document,
     )
     assert "joana@cliente.com.br" not in stored["body"]
@@ -405,11 +405,11 @@ async def test_caso_corrigido_e_promovido_volta_no_proximo_diagnostico(
 async def test_envio_ao_llm_desligado_nao_chama_o_provedor(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_diagnosis_worker.knowledge import index
+    from soren_diagnosis_worker.knowledge import index
 
     await run(
         engine,
-        "update doctor.tenants set llm_enabled = false where id = cast(:t as uuid)",
+        "update soren.tenants set llm_enabled = false where id = cast(:t as uuid)",
         t=tenant["tenant"],
     )
     found = await incident_with_timeout(engine, tenant)
@@ -421,7 +421,7 @@ async def test_envio_ao_llm_desligado_nao_chama_o_provedor(
     )
     [saved] = await rows(
         engine,
-        "select mode, verification_notes from doctor.diagnoses where id = cast(:d as uuid)",
+        "select mode, verification_notes from soren.diagnoses where id = cast(:d as uuid)",
         d=diagnosis,
     )
     assert saved["mode"] == "rules_only"
@@ -430,7 +430,7 @@ async def test_envio_ao_llm_desligado_nao_chama_o_provedor(
     document = str(uuid4())
     await run(
         engine,
-        "insert into doctor.knowledge_documents (id, tenant_id, title, source, incident_id,"
+        "insert into soren.knowledge_documents (id, tenant_id, title, source, incident_id,"
         " content_type, size_bytes, status, body) values (:d, :t, 'Caso', 'incident', :i,"
         " 'text/markdown', 10, 'indexing', '# Caso\\n\\nTimeout do SAP.')",
         d=document,
@@ -448,7 +448,7 @@ async def test_envio_ao_llm_desligado_nao_chama_o_provedor(
     )
     [chunk] = await rows(
         engine,
-        "select embedding is null as plain, embedding_model from doctor.knowledge_chunks"
+        "select embedding is null as plain, embedding_model from soren.knowledge_chunks"
         " where document_id = cast(:d as uuid)",
         d=document,
     )
@@ -469,7 +469,7 @@ async def local_tenant(engine: AsyncEngine, ids: dict[str, str], timeout: int = 
     agent = str(uuid4())
     await run(
         engine,
-        "insert into doctor.agents (id, tenant_id, integration_id, name, status, secret_hash,"
+        "insert into soren.agents (id, tenant_id, integration_id, name, status, secret_hash,"
         " public_key) values (:a, :t, :i, 'SAP', 'active', :h, :k)",
         a=agent,
         t=ids["tenant"],
@@ -479,7 +479,7 @@ async def local_tenant(engine: AsyncEngine, ids: dict[str, str], timeout: int = 
     )
     await run(
         engine,
-        "select doctor.set_local_ai(cast(:t as uuid), 'agent', cast(:a as uuid), null,"
+        "select soren.set_local_ai(cast(:t as uuid), 'agent', cast(:a as uuid), null,"
         " 'llama-3.1-70b', :s)",
         t=ids["tenant"],
         a=agent,
@@ -490,7 +490,7 @@ async def local_tenant(engine: AsyncEngine, ids: dict[str, str], timeout: int = 
 
 async def drop_local(engine: AsyncEngine, ids: dict[str, str]) -> None:
     for table in ("local_llm_requests", "local_ai_settings", "agents"):
-        await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
+        await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
 
 
 @pytest.mark.asyncio
@@ -501,7 +501,7 @@ async def test_perfil_local_usa_so_o_modelo_do_cliente_pelo_agente(
     do agente e sai dela quando a resposta volta."""
     import asyncio
 
-    from aid_diagnosis_engine.llm import egress
+    from soren_diagnosis_engine.llm import egress
 
     await local_tenant(engine, tenant)
     try:
@@ -514,7 +514,7 @@ async def test_perfil_local_usa_so_o_modelo_do_cliente_pelo_agente(
             while not seen:
                 pending = await rows(
                     engine,
-                    "select id::text, request from doctor.local_llm_requests"
+                    "select id::text, request from soren.local_llm_requests"
                     " where tenant_id = cast(:t as uuid) and status = 'queued'",
                     t=tenant["tenant"],
                 )
@@ -523,7 +523,7 @@ async def test_perfil_local_usa_so_o_modelo_do_cliente_pelo_agente(
                     content = answer([found["rule_match"], found["event"]])
                     await run(
                         engine,
-                        "update doctor.local_llm_requests set status = 'done', request = '{}',"
+                        "update soren.local_llm_requests set status = 'done', request = '{}',"
                         " response = cast(:r as jsonb) where id = cast(:i as uuid)",
                         i=item["id"],
                         r=json.dumps(
@@ -546,13 +546,12 @@ async def test_perfil_local_usa_so_o_modelo_do_cliente_pelo_agente(
         [request_body] = seen
         assert request_body["model"] == "llama-3.1-70b"
         [saved] = await rows(
-            engine, "select provider from doctor.diagnoses where id = cast(:d as uuid)", d=diagnosis
+            engine, "select provider from soren.diagnoses where id = cast(:d as uuid)", d=diagnosis
         )
         assert saved["provider"] == "local"
         left = await rows(
             engine,
-            "select count(*) as n from doctor.local_llm_requests"
-            " where tenant_id = cast(:t as uuid)",
+            "select count(*) as n from soren.local_llm_requests where tenant_id = cast(:t as uuid)",
             t=tenant["tenant"],
         )
         assert left[0]["n"] == 0
@@ -571,20 +570,19 @@ async def test_perfil_local_sem_resposta_fica_so_com_as_regras_nunca_em_nuvem(
         assert await diagnose(engine, {"diagnosis_id": diagnosis}, cloud) == "failed_llm"
         left = await rows(
             engine,
-            "select count(*) as n from doctor.local_llm_requests"
-            " where tenant_id = cast(:t as uuid)",
+            "select count(*) as n from soren.local_llm_requests where tenant_id = cast(:t as uuid)",
             t=tenant["tenant"],
         )
         assert left[0]["n"] == 0
         # Sem configuração do modelo local: só as Regras, com o aviso.
         await run(
-            engine, "delete from doctor.local_ai_settings where tenant_id = :t", t=tenant["tenant"]
+            engine, "delete from soren.local_ai_settings where tenant_id = :t", t=tenant["tenant"]
         )
         # Nova versão do mesmo Incidente (a mesma falha cai no Incidente aberto).
         again = str(uuid4())
         await run(
             engine,
-            "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
+            "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode,"
             " mode, processing_key) values (:d, :t, :i, 2, 'hybrid', 'hybrid', :k)",
             d=again,
             t=tenant["tenant"],
@@ -597,7 +595,7 @@ async def test_perfil_local_sem_resposta_fica_so_com_as_regras_nunca_em_nuvem(
         )
         [saved] = await rows(
             engine,
-            "select mode, verification_notes from doctor.diagnoses where id = cast(:d as uuid)",
+            "select mode, verification_notes from soren.diagnoses where id = cast(:d as uuid)",
             d=again,
         )
         assert saved["mode"] == "rules_only"
@@ -607,8 +605,8 @@ async def test_perfil_local_sem_resposta_fica_so_com_as_regras_nunca_em_nuvem(
 
 
 def test_local_tem_disjuntor_por_organizacao_e_uma_tentativa_com_o_prazo_dele() -> None:
-    from aid_diagnosis_engine.llm.local import LocalProvider
-    from aid_diagnosis_worker.diagnose import guarded
+    from soren_diagnosis_engine.llm.local import LocalProvider
+    from soren_diagnosis_worker.diagnose import guarded
 
     class Never:
         async def chat(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -626,15 +624,15 @@ def test_local_tem_disjuntor_por_organizacao_e_uma_tentativa_com_o_prazo_dele() 
 def test_roteamento_e_por_perfil_e_valor_invalido_fica_no_maior(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from aid_diagnosis_worker.diagnose import routing
+    from soren_diagnosis_worker.diagnose import routing
 
-    monkeypatch.setenv("AID_LLM_ROUTING", '{"standard": "by_complexity"}')
+    monkeypatch.setenv("SOREN_LLM_ROUTING", '{"standard": "by_complexity"}')
     assert (routing("standard"), routing("br_region"), routing("dedicated")) == (
         "by_complexity",
         "fixed",
         "fixed",
     )
-    monkeypatch.setenv("AID_LLM_ROUTING", '{"standard": "by-complexity"}')
+    monkeypatch.setenv("SOREN_LLM_ROUTING", '{"standard": "by-complexity"}')
     assert routing("standard") == "fixed"
-    monkeypatch.setenv("AID_LLM_ROUTING", "by_complexity")
+    monkeypatch.setenv("SOREN_LLM_ROUTING", "by_complexity")
     assert routing("standard") == "fixed"

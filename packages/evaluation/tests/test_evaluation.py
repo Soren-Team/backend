@@ -4,14 +4,14 @@ import json
 from pathlib import Path
 
 import pytest
-from aid_diagnosis_engine.llm.client import GuardedLLM
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_engine.llm.resilience import CircuitBreaker, RetryPolicy
-from aid_evaluation.dataset import dump, load
-from aid_evaluation.harness import run, run_case
-from aid_evaluation.metrics import summarize
-from aid_evaluation.report import render
-from aid_evaluation.synthetic import generate
+from soren_diagnosis_engine.llm.client import GuardedLLM
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_engine.llm.resilience import CircuitBreaker, RetryPolicy
+from soren_evaluation.dataset import dump, load
+from soren_evaluation.harness import run, run_case
+from soren_evaluation.metrics import summarize
+from soren_evaluation.report import render
+from soren_evaluation.synthetic import generate
 
 DATASET = (
     Path(__file__).resolve().parents[3] / "tests" / "evaluation" / "datasets" / "synthetic-v1.jsonl"
@@ -96,7 +96,7 @@ async def test_relatorio_tem_as_metricas_e_avisa_que_so_ha_sinteticos() -> None:
 
 @pytest.mark.asyncio
 async def test_falha_do_llm_no_hibrido_nao_conta_como_acerto_e_juiz_fora_nao_derruba() -> None:
-    from aid_diagnosis_engine.llm.base import LLMUnavailableError
+    from soren_diagnosis_engine.llm.base import LLMUnavailableError
 
     [case] = [c for c in generate() if c.id == "syn-auth-00"]
     provider = FakeProvider([LLMUnavailableError("fora")])
@@ -139,7 +139,7 @@ async def test_classificacao_fora_das_categorias_conta_como_erro_no_hibrido() ->
 
 
 def test_compara_perfis_com_diferenca_de_qualidade_e_custo() -> None:
-    from aid_evaluation.compare import render as render_profiles
+    from soren_evaluation.compare import render as render_profiles
 
     standard = {
         "hybrid": {
@@ -167,7 +167,7 @@ def test_compara_perfis_com_diferenca_de_qualidade_e_custo() -> None:
 
 
 def test_recomendacao_pelo_criterio_de_custo_e_precisao() -> None:
-    from aid_evaluation.compare import recommend
+    from soren_evaluation.compare import recommend
 
     base = {
         "cases": 100,

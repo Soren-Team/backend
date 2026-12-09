@@ -2,7 +2,7 @@
 conexões, o que importa quando o banco está longe (Railway nos EUA, banco em São Paulo)."""
 
 import pytest
-from aid_db import supavisor_engine
+from soren_db import supavisor_engine
 from sqlalchemy.pool import AsyncAdaptedQueuePool, NullPool
 
 URL = "postgresql://u:p@db.test:6543/postgres"
@@ -30,7 +30,7 @@ def test_valor_invalido_ou_zero_fica_sem_pool(monkeypatch: pytest.MonkeyPatch, v
 
 @pytest.mark.asyncio
 async def test_papel_desconhecido_nao_chega_ao_banco() -> None:
-    from aid_db import session_settings
+    from soren_db import session_settings
 
     with pytest.raises(ValueError, match="papel inesperado"):
         await session_settings(None, "postgres")  # type: ignore[arg-type]

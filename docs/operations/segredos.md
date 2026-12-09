@@ -17,7 +17,7 @@ variável passa a ter o valor novo para todo o projeto.
 | `SMTP_URL` | API e worker de diagnóstico | com a senha do provedor de e-mail | teste com um convite |
 | `SUPABASE_ACCESS_TOKEN` | worker `notifier` (SSO, #48) | a cada 90 dias, ou já se vazar | token pessoal da Management API: dá poder sobre o projeto inteiro, inclusive o jayv-coder. Crie o novo antes de revogar o antigo e confira com um `PUT /api/v1/sso` de teste |
 | `HMAC_MASTER_KEY` | API e worker de ingestão | **não rotacione sem plano** | a Referência de negócio é HMAC dela: trocar a chave faz as buscas por pedido antigo pararem de achar. Rotação exige reprocessar as Referências (ticket próprio) |
-| Tokens de ingestão (`aid_ing_…`) | sistemas do cliente | pelo cliente, na tela | revogar é imediato; crie o novo antes |
+| Tokens de ingestão (`soren_ing_…`) | sistemas do cliente | pelo cliente, na tela | revogar é imediato; crie o novo antes |
 | Chaves dos Conectores | Vault do Supabase | pelo cliente, editando o Conector | a antiga sai do Vault na edição |
 
 Depois de uma rotação, confira o `/admin/health` e os alertas: credencial errada aparece como 5xx

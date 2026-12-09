@@ -20,7 +20,7 @@ Responde `201` com `{ "id": "uuid" }`. O aceite do DPA é gravado em `tenants.dp
 
 ## `POST /api/v1/orgs/{id}/enable`
 
-Ativa o Doctor numa Organização que já existe no jayv-coder (ADR-0025), sem criar outra: nome e identificador são os de lá. Só o owner do jayv-coder ativa. Todos os membros ganham o Vínculo com o Papel equivalente, e a Organização fica ativa para quem ativou.
+Ativa o Soren numa Organização que já existe no jayv-coder (ADR-0025), sem criar outra: nome e identificador são os de lá. Só o owner do jayv-coder ativa. Todos os membros ganham o Vínculo com o Papel equivalente, e a Organização fica ativa para quem ativou.
 
 ```json
 { "segment": "Indústria", "llm_provider": "anthropic", "dpa_accepted": true }
@@ -41,4 +41,4 @@ Torna `{id}` a Organização ativa, se houver Vínculo. Responde `204`.
 | 403 | `not_owner` | `enable` por quem é da Organização no jayv-coder sem ser owner |
 | 404 | `not_found` | `enable` de Organização que não existe ou de que o Usuário não é membro |
 | 409 | `slug_taken` | Identificador já usado por outra Organização |
-| 409 | `already_enabled` | `enable` de Organização em que o Doctor já está ativo |
+| 409 | `already_enabled` | `enable` de Organização em que o Soren já está ativo |

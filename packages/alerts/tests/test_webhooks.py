@@ -5,8 +5,8 @@ from collections.abc import Sequence
 
 import httpcore
 import pytest
-from aid_alerts.network import PublicOnlyBackend, UnsafeUrlError, check_url
-from aid_alerts.signing import new_secret, sign, verify
+from soren_alerts.network import PublicOnlyBackend, UnsafeUrlError, check_url
+from soren_alerts.signing import new_secret, sign, verify
 
 
 def resolving(*addresses: str):  # type: ignore[no-untyped-def]
@@ -21,7 +21,7 @@ def resolving(*addresses: str):  # type: ignore[no-untyped-def]
     [
         "http://169.254.169.254",
         "https://169.254.169.254/latest/meta-data",
-        "http://hooks.acme.com.br/aid",
+        "http://hooks.acme.com.br/soren",
         "https://10.0.0.5/hook",
         "https://127.0.0.1/hook",
         "https://[::1]/hook",
@@ -29,7 +29,7 @@ def resolving(*addresses: str):  # type: ignore[no-untyped-def]
         "https://metadata.google.internal/computeMetadata/v1/",
         "https://localhost/hook",
         "https://servico.internal/hook",
-        "https://user:senha@hooks.acme.com.br/aid",
+        "https://user:senha@hooks.acme.com.br/soren",
     ],
 )
 def test_cadastro_recusa_endereco_inseguro(url: str) -> None:
@@ -40,9 +40,9 @@ def test_cadastro_recusa_endereco_inseguro(url: str) -> None:
 def test_nome_que_resolve_para_rede_interna_e_recusado() -> None:
     with pytest.raises(UnsafeUrlError):
         asyncio.run(
-            check_url("https://hooks.acme.com.br/aid", resolving("200.160.2.3", "10.1.2.3"))
+            check_url("https://hooks.acme.com.br/soren", resolving("200.160.2.3", "10.1.2.3"))
         )
-    asyncio.run(check_url("https://hooks.acme.com.br/aid", resolving("200.160.2.3")))
+    asyncio.run(check_url("https://hooks.acme.com.br/soren", resolving("200.160.2.3")))
 
 
 def test_conexao_so_vai_para_o_endereco_conferido() -> None:

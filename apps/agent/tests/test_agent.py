@@ -10,14 +10,14 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_agent import main as agent_main
-from aid_agent.buffer import Buffer
-from aid_agent.client import Platform, PlatformError
-from aid_agent.collectors import DirectoryCollector, RfcFunctionCollector, RfcTableCollector
-from aid_agent.identity import Credentials, load_key, signature_headers
-from aid_agent.updater import apply, signed_payload
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from soren_agent import main as agent_main
+from soren_agent.buffer import Buffer
+from soren_agent.client import Platform, PlatformError
+from soren_agent.collectors import DirectoryCollector, RfcFunctionCollector, RfcTableCollector
+from soren_agent.identity import Credentials, load_key, signature_headers
+from soren_agent.updater import apply, signed_payload
 
 INTEGRATION = "00000000-0000-4000-8000-0000000001a1"
 SM58 = "Data;Hora;Função;Destino;Status;Texto\n{rows}"
@@ -35,7 +35,7 @@ class FakePlatform:
     def handler(self, request: httpx.Request) -> httpx.Response:
         if not self.online:
             raise httpx.ConnectError("sem rede")
-        assert request.headers["x-aid-signature"]
+        assert request.headers["x-soren-signature"]
         if self.revoked:
             return httpx.Response(401, json={"code": "invalid_agent"})
         if request.url.path == "/api/v1/agent/config":
@@ -54,7 +54,7 @@ class FakePlatform:
 
 
 def platform_for(fake: FakePlatform, tmp_path: Path) -> Platform:
-    credentials = Credentials("https://api.test", "a-1", "aid_agt_x")
+    credentials = Credentials("https://api.test", "a-1", "soren_agt_x")
     return Platform(
         credentials, Ed25519PrivateKey.generate(), transport=httpx.MockTransport(fake.handler)
     )
@@ -109,7 +109,7 @@ def test_resposta_perdida_reenvia_o_mesmo_event_id(tmp_path: Path) -> None:
             raise httpx.ReadTimeout("resposta perdida")
         return response
 
-    credentials = Credentials("https://api.test", "a-1", "aid_agt_x")
+    credentials = Credentials("https://api.test", "a-1", "soren_agt_x")
     platform = Platform(
         credentials, Ed25519PrivateKey.generate(), transport=httpx.MockTransport(flaky)
     )
@@ -220,14 +220,14 @@ def test_funcao_customizada_slg1(tmp_path: Path) -> None:
         }
     )
     buffer = Buffer(tmp_path / "b.sqlite3")
-    RfcFunctionCollector({"name": "Z_AID_READ_SLG1"}, INTEGRATION, buffer, lambda: rfc).collect()
+    RfcFunctionCollector({"name": "Z_SOREN_READ_SLG1"}, INTEGRATION, buffer, lambda: rfc).collect()
     [event] = buffer.take(10)
     assert (event["severity"], event["error"]["code"]) == ("ERROR", "M3 305")
-    assert rfc.calls[0][0] == "Z_AID_READ_SLG1"
+    assert rfc.calls[0][0] == "Z_SOREN_READ_SLG1"
 
 
 def manifest_for(
-    key: Ed25519PrivateKey, data: bytes, url: str = "https://releases.test/aid-agent.pyz"
+    key: Ed25519PrivateKey, data: bytes, url: str = "https://releases.test/soren-agent.pyz"
 ) -> dict[str, Any]:
     found = {"version": "0.2.0", "url": url, "sha256": hashlib.sha256(data).hexdigest()}
     found["signature"] = base64.b64encode(key.sign(signed_payload(found))).decode()
@@ -241,7 +241,7 @@ def release_public(key: Ed25519PrivateKey) -> str:
 
 def test_atualizacao_so_com_assinatura_e_sha256_validos(tmp_path: Path) -> None:
     release, attacker = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
-    target = tmp_path / "aid-agent.pyz"
+    target = tmp_path / "soren-agent.pyz"
     target.write_bytes(b"v1")
     good = manifest_for(release, b"v2")
     assert not apply(
@@ -261,19 +261,19 @@ def test_atualizacao_so_com_assinatura_e_sha256_validos(tmp_path: Path) -> None:
 
 
 def test_assinatura_bate_com_a_da_api(tmp_path: Path) -> None:
-    from aid_api.ingestion.agent import verify
+    from soren_api.ingestion.agent import verify
 
     key = Ed25519PrivateKey.generate()
     raw = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     headers = signature_headers(
-        key, "aid_agt_x", "POST", "/api/v1/agent/events", b"{}", 1_800_000_000
+        key, "soren_agt_x", "POST", "/api/v1/agent/events", b"{}", 1_800_000_000
     )
     verify(
         base64.b64encode(raw).decode(),
         "POST",
         "/api/v1/agent/events",
-        headers["x-aid-timestamp"],
-        headers["x-aid-signature"],
+        headers["x-soren-timestamp"],
+        headers["x-soren-signature"],
         b"{}",
         1_800_000_000,
     )
@@ -308,8 +308,8 @@ def test_nenhuma_porta_de_entrada() -> None:
 def test_registro_novo_troca_a_chave_e_token_errado_preserva_a_atual(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AID_AGENT_STATE", str(tmp_path))
-    answers = iter([{"agent_id": "a-1", "secret": "aid_agt_1", "certificate": None}])
+    monkeypatch.setenv("SOREN_AGENT_STATE", str(tmp_path))
+    answers = iter([{"agent_id": "a-1", "secret": "soren_agt_1", "certificate": None}])
 
     def fake_register(_api: str, token: str, key: str, _version: str) -> dict[str, Any]:
         if token == "errado":  # noqa: S105 - token de teste
@@ -317,7 +317,7 @@ def test_registro_novo_troca_a_chave_e_token_errado_preserva_a_atual(
         return (
             next(answers)
             if token == "primeiro"  # noqa: S105 - token de teste
-            else {"agent_id": "a-1", "secret": "aid_agt_2", "certificate": None}
+            else {"agent_id": "a-1", "secret": "soren_agt_2", "certificate": None}
         )
 
     monkeypatch.setattr(agent_main, "register", fake_register)
@@ -354,7 +354,7 @@ def test_lote_acima_de_1_mb_e_dividido_e_recusa_nao_trava_a_fila(tmp_path: Path)
     def refuse(request: httpx.Request) -> httpx.Response:
         return httpx.Response(422, json={"code": "validation_error"})
 
-    credentials = Credentials("https://api.test", "a-1", "aid_agt_x")
+    credentials = Credentials("https://api.test", "a-1", "soren_agt_x")
     refusing = Platform(
         credentials, Ed25519PrivateKey.generate(), transport=httpx.MockTransport(refuse)
     )
@@ -399,7 +399,7 @@ class PagedRfc:
 def test_rfc_pagina_e_continua_do_cursor_sem_perder_linhas(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_agent import collectors
+    from soren_agent import collectors
 
     monkeypatch.setattr(collectors, "MAX_PAGES", 2)
     rows = [
@@ -433,7 +433,7 @@ def test_rfc_pagina_e_continua_do_cursor_sem_perder_linhas(
 def test_modelo_local_leva_so_o_chat_e_devolve_resposta_ou_erro() -> None:
     """#46: o agente chama o servidor da rede do cliente e devolve só a resposta."""
     import httpx
-    from aid_agent.local_llm import handle
+    from soren_agent.local_llm import handle
 
     class Local:
         def __init__(self) -> None:

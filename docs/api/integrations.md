@@ -1,6 +1,6 @@
 # Integrações
 
-Exigem `Authorization: Bearer <JWT do Supabase Auth>` e Organização ativa. Todo Papel lista. Cadastrar, alterar e arquivar exigem Owner ou Admin com `aal2`, conforme a linha "Gerenciar integrações e conectores" da matriz do ticket #6. O banco confere de novo o Papel, lido da tabela (`doctor.is_manager()`), então quem foi rebaixado perde a escrita na hora, mesmo com JWT antigo, e recebe `403`.
+Exigem `Authorization: Bearer <JWT do Supabase Auth>` e Organização ativa. Todo Papel lista. Cadastrar, alterar e arquivar exigem Owner ou Admin com `aal2`, conforme a linha "Gerenciar integrações e conectores" da matriz do ticket #6. O banco confere de novo o Papel, lido da tabela (`soren.is_manager()`), então quem foi rebaixado perde a escrita na hora, mesmo com JWT antigo, e recebe `403`.
 
 | Rota | Efeito |
 |---|---|

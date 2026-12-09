@@ -1,4 +1,4 @@
-# PRD e Arquitetura Técnica — Integration AI Doctor
+# PRD e Arquitetura Técnica — Soren
 
 Versão 1.1 · 30/10/2026 · SaaS B2B · Mercado brasileiro
 Baseado no PRD v1.0 (29/10/2026). **Mudança principal da v1.1:** o banco principal é o PostgreSQL do **Supabase**. Também passam a vir do Supabase o Auth, o Storage, o Realtime e o Vault (ver [ADR-0001](adr/0001-supabase-como-plataforma-de-dados.md)).
@@ -187,7 +187,7 @@ Os mockups estão em [`docs/mockups/index.html`](mockups/index.html).
 ## 10. Repositório
 
 ```text
-apps/web            Next.js (PWA) — hoje no site da JayV, `/doctor` (ADR-0023)
+apps/web            Next.js (PWA) — hoje no site da Soren, `/app` (ADR-0023)
 apps/api            FastAPI
 workers/{ingestion,correlation,diagnosis,connectors,retention}
 packages/contracts  JSON Schema → tipos TS e modelos Pydantic

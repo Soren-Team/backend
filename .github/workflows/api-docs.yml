@@ -31,7 +31,7 @@ jobs:
           <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>API · Integration AI Doctor</title>
+            <title>API · Soren</title>
           </head>
           <body>
             <redoc spec-url="openapi.json"></redoc>

@@ -2,9 +2,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.incidents.repo import IncidentRepository, get_incident_repository
-from aid_api.incidents.schemas import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.incidents.repo import IncidentRepository, get_incident_repository
+from soren_api.incidents.schemas import (
     Comment,
     IncidentChange,
     IncidentDetail,
@@ -12,8 +13,7 @@ from aid_api.incidents.schemas import (
     IncidentSearch,
     NewComment,
 )
-from aid_api.main import create_app
-from fastapi.testclient import TestClient
+from soren_api.main import create_app
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 INCIDENT = "00000000-0000-4000-8000-0000000005a1"

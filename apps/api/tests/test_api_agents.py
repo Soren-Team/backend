@@ -12,13 +12,13 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.agents.config import validate
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.ingestion.agent import signed_message, signed_target, verify
-from aid_api.main import create_app
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from soren_api.agents.config import validate
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.ingestion.agent import signed_message, signed_target, verify
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -44,8 +44,8 @@ def signed(
     signature = base64.b64encode(key.sign(signed_message(method, path, timestamp, body))).decode()
     return {
         "authorization": f"Bearer {secret}",
-        "x-aid-timestamp": timestamp,
-        "x-aid-signature": signature,
+        "x-soren-timestamp": timestamp,
+        "x-soren-signature": signature,
         "content-type": "application/json",
     }
 
@@ -59,13 +59,13 @@ def test_assinatura_alterada_vencida_ou_de_outra_chave_e_recusada() -> None:
         raw_public(key),
         "POST",
         "/api/v1/agent/events",
-        good["x-aid-timestamp"],
-        good["x-aid-signature"],
+        good["x-soren-timestamp"],
+        good["x-soren-signature"],
         body,
         now,
     )
     events, config = "/api/v1/agent/events", "/api/v1/agent/config"
-    stamp, signature = good["x-aid-timestamp"], good["x-aid-signature"]
+    stamp, signature = good["x-soren-timestamp"], good["x-soren-signature"]
     cases = [
         (raw_public(key), events, b"{}", now),  # corpo alterado
         (raw_public(key), config, body, now),  # outro caminho
@@ -91,7 +91,7 @@ def test_config_so_da_allowlist() -> None:
             "collections": [
                 {"type": "directory", "path": "/exports/sm58", "pattern": "*.csv"},
                 {"type": "rfc_table", "table": "EDIDS"},
-                {"type": "rfc_function", "name": "Z_AID_READ_SLG1"},
+                {"type": "rfc_function", "name": "Z_SOREN_READ_SLG1"},
             ]
         }
     )
@@ -139,7 +139,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 async def test_registro_lote_assinado_e_revogacao_na_proxima_chamada(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     tenant, integration, user = str(uuid4()), str(uuid4()), str(uuid4())
@@ -148,11 +148,11 @@ async def test_registro_lote_assinado_e_revogacao_na_proxima_chamada(
             "insert into auth.users (id, instance_id, aud, role, email) values (:u,"
             " '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :e)",
             "insert into public.organizations (id, name, slug) values (:t, 'Agente', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :u, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role) values (:t, :u, 'admin')",
-            "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+            "insert into soren.memberships (tenant_id, user_id, role) values (:t, :u, 'admin')",
+            "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
             " environment) values (:i, :t, 'IDocs', 'sap', 'gcp', 'prd')",
         ):
             await connection.execute(
@@ -212,20 +212,20 @@ async def test_registro_lote_assinado_e_revogacao_na_proxima_chamada(
             assert again.status_code == 401
 
             # Modelo local (#46): o agente busca o pedido e devolve a resposta; só o dele.
-            from aid_api.ingestion import agent_router
+            from soren_api.ingestion import agent_router
 
             monkeypatch.setattr(agent_router, "LONG_POLL_SECONDS", 1.5)
             async with engine.begin() as connection:
                 await connection.execute(
                     text(
-                        "select doctor.set_local_ai(cast(:t as uuid), 'agent', cast(:a as uuid),"
+                        "select soren.set_local_ai(cast(:t as uuid), 'agent', cast(:a as uuid),"
                         " null, 'llama', 60)"
                     ),
                     {"t": tenant, "a": registered.json()["agent_id"]},
                 )
                 request_id = await connection.scalar(
                     text(
-                        "insert into doctor.local_llm_requests (tenant_id, agent_id, request)"
+                        "insert into soren.local_llm_requests (tenant_id, agent_id, request)"
                         ' values (cast(:t as uuid), cast(:a as uuid), \'{"model": "llama"}\')'
                         " returning id::text"
                     ),
@@ -254,13 +254,11 @@ async def test_registro_lote_assinado_e_revogacao_na_proxima_chamada(
             assert idle.status_code == 204
             async with engine.begin() as connection:
                 await connection.execute(
-                    text(
-                        "delete from doctor.local_llm_requests where tenant_id = cast(:t as uuid)"
-                    ),
+                    text("delete from soren.local_llm_requests where tenant_id = cast(:t as uuid)"),
                     {"t": tenant},
                 )
                 await connection.execute(
-                    text("delete from doctor.local_ai_settings where tenant_id = cast(:t as uuid)"),
+                    text("delete from soren.local_ai_settings where tenant_id = cast(:t as uuid)"),
                     {"t": tenant},
                 )
 
@@ -343,9 +341,7 @@ async def test_registro_lote_assinado_e_revogacao_na_proxima_chamada(
             assert time.monotonic() - started < 60
     finally:
         async with engine.begin() as connection:
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

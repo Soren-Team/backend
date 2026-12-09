@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from aid_ingestion.storage import BUCKET, SupabaseObjectStore
+from soren_ingestion.storage import BUCKET, SupabaseObjectStore
 
 URL = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321")
 KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")

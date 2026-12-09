@@ -4,13 +4,13 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import ClassVar
 
-from aid_api.core.auth import Claims, get_claims
-from aid_api.core.storage import Storage, get_storage
-from aid_api.core.tokens import token_hash
-from aid_api.main import create_app
-from aid_api.reports.repo import ReportRepository, SharedFile, get_report_repository
-from aid_api.reports.schemas import ReportQueued, ReportRequest, ReportSummary
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.core.storage import Storage, get_storage
+from soren_api.core.tokens import token_hash
+from soren_api.main import create_app
+from soren_api.reports.repo import ReportRepository, SharedFile, get_report_repository
+from soren_api.reports.schemas import ReportQueued, ReportRequest, ReportSummary
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 REPORT = "00000000-0000-4000-8000-0000000007a1"
@@ -71,7 +71,7 @@ class FakeStorage(Storage):
     signed: ClassVar[list[tuple[str, int, str]]] = []
 
     async def sign_download(
-        self, token: str, path: str, seconds: int, bucket: str = "doctor-raw-logs"
+        self, token: str, path: str, seconds: int, bucket: str = "soren-raw-logs"
     ) -> str:
         self.signed.append((path, seconds, bucket))
         return f"https://storage.test/sign/{bucket}/{path}?t={seconds}"
@@ -104,14 +104,14 @@ def test_viewer_baixa_por_url_assinada_de_5_minutos_no_bucket_dos_relatorios() -
     response = client("viewer").get(f"/api/v1/reports/{REPORT}")
     assert response.status_code == 200
     assert response.json()["expires_in"] == 300
-    assert FakeStorage.signed[-1] == (f"{TENANT_ID}/{REPORT}.pdf", 300, "doctor-reports")
+    assert FakeStorage.signed[-1] == (f"{TENANT_ID}/{REPORT}.pdf", 300, "soren-reports")
 
 
 def test_link_compartilhado_abre_sem_sessao_pelo_proxy() -> None:
     created = client("analyst").post(f"/api/v1/reports/{REPORT}/shares")
     assert created.status_code == 201
     url = created.json()["url"]
-    assert "/doctor/shared#" in url
+    assert "/app/shared#" in url
     token = url.split("#", 1)[1]
     assert FakeStorage.signed[-1][1] == 7 * 24 * 3600
 

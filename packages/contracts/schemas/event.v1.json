@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:aid:schema:event:v1",
+  "$id": "urn:soren:schema:event:v1",
   "title": "EventV1",
   "description": "Contrato de evento v1: formato canônico de todo Evento normalizado, independente da fonte. O tenant nunca vem no payload; é atribuído pela identidade autenticada do Conector ou do token de ingestão.",
   "type": "object",

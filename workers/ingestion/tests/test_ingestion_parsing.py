@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from aid_ingestion.parsing import Line, read_records
+from soren_ingestion.parsing import Line, read_records
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

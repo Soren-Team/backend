@@ -4,411 +4,26 @@ requires-python = "==3.12.*"
 
 [manifest]
 members = [
-    "aid-agent",
-    "aid-alerts",
-    "aid-api",
-    "aid-connector-worker",
-    "aid-connectors",
-    "aid-contracts",
-    "aid-correlation",
-    "aid-correlation-worker",
-    "aid-db",
-    "aid-diagnosis-engine",
-    "aid-diagnosis-worker",
-    "aid-evaluation",
-    "aid-ingestion",
-    "aid-knowledge",
-    "aid-notifier",
-    "aid-observability",
-    "aid-relay",
-    "aid-security",
-    "aid-worker",
-    "jayv-doctor",
-]
-
-[[package]]
-name = "aid-agent"
-version = "0.1.0"
-source = { editable = "apps/agent" }
-dependencies = [
-    { name = "aid-connectors" },
-    { name = "aid-contracts" },
-    { name = "aid-ingestion" },
-    { name = "aid-security" },
-    { name = "cryptography" },
-    { name = "httpx" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-connectors", editable = "packages/connectors" },
-    { name = "aid-contracts", editable = "packages/contracts" },
-    { name = "aid-ingestion", editable = "workers/ingestion" },
-    { name = "aid-security", editable = "packages/security" },
-    { name = "cryptography", specifier = ">=44" },
-    { name = "httpx", specifier = ">=0.28" },
-]
-
-[[package]]
-name = "aid-alerts"
-version = "0.1.0"
-source = { editable = "packages/alerts" }
-dependencies = [
-    { name = "httpx" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "httpx", specifier = ">=0.28" }]
-
-[[package]]
-name = "aid-api"
-version = "0.0.0"
-source = { editable = "apps/api" }
-dependencies = [
-    { name = "aid-alerts" },
-    { name = "aid-connectors" },
-    { name = "aid-contracts" },
-    { name = "aid-correlation" },
-    { name = "aid-db" },
-    { name = "aid-knowledge" },
-    { name = "aid-observability" },
-    { name = "aid-security" },
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "opentelemetry-exporter-gcp-monitoring" },
-    { name = "opentelemetry-exporter-gcp-trace" },
-    { name = "opentelemetry-instrumentation-fastapi" },
-    { name = "opentelemetry-sdk" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "uvicorn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-alerts", editable = "packages/alerts" },
-    { name = "aid-connectors", editable = "packages/connectors" },
-    { name = "aid-contracts", editable = "packages/contracts" },
-    { name = "aid-correlation", editable = "packages/correlation" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "aid-knowledge", editable = "packages/knowledge" },
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "aid-security", editable = "packages/security" },
-    { name = "asyncpg", specifier = ">=0.30" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "opentelemetry-exporter-gcp-monitoring", specifier = ">=1.9.0a0" },
-    { name = "opentelemetry-exporter-gcp-trace", specifier = ">=1.9" },
-    { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.50b0" },
-    { name = "opentelemetry-sdk", specifier = ">=1.30" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-    { name = "uvicorn", specifier = ">=0.54" },
-]
-
-[[package]]
-name = "aid-connector-worker"
-version = "0.0.0"
-source = { editable = "workers/connectors" }
-dependencies = [
-    { name = "aid-connectors" },
-    { name = "aid-db" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-connectors", editable = "packages/connectors" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-connectors"
-version = "0.1.0"
-source = { editable = "packages/connectors" }
-dependencies = [
-    { name = "aid-contracts" },
-    { name = "httpx" },
-    { name = "pyjwt", extra = ["crypto"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-contracts", editable = "packages/contracts" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15" },
-]
-
-[[package]]
-name = "aid-contracts"
-version = "0.1.0"
-source = { editable = "packages/contracts" }
-dependencies = [
-    { name = "jsonschema" },
-    { name = "pydantic" },
-    { name = "rfc3339-validator" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "jsonschema", specifier = ">=4.25" },
-    { name = "pydantic", specifier = ">=2.12" },
-    { name = "rfc3339-validator", specifier = ">=0.1.4" },
-]
-
-[[package]]
-name = "aid-correlation"
-version = "0.1.0"
-source = { editable = "packages/correlation" }
-
-[[package]]
-name = "aid-correlation-worker"
-version = "0.0.0"
-source = { editable = "workers/correlation" }
-dependencies = [
-    { name = "aid-correlation" },
-    { name = "aid-db" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-correlation", editable = "packages/correlation" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-db"
-version = "0.1.0"
-source = { editable = "packages/db" }
-dependencies = [
-    { name = "aid-observability" },
-    { name = "asyncpg" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "asyncpg", specifier = ">=0.30" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-diagnosis-engine"
-version = "2026.10.1"
-source = { editable = "packages/diagnosis-engine" }
-dependencies = [
-    { name = "anthropic" },
-    { name = "httpx" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anthropic", specifier = ">=2.4" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "pydantic", specifier = ">=2.11" },
-]
-
-[[package]]
-name = "aid-diagnosis-worker"
-version = "0.0.0"
-source = { editable = "workers/diagnosis" }
-dependencies = [
-    { name = "aid-alerts" },
-    { name = "aid-db" },
-    { name = "aid-diagnosis-engine" },
-    { name = "aid-knowledge" },
-    { name = "aid-observability" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "weasyprint" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-alerts", editable = "packages/alerts" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "aid-diagnosis-engine", editable = "packages/diagnosis-engine" },
-    { name = "aid-knowledge", editable = "packages/knowledge" },
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-    { name = "weasyprint", specifier = ">=66" },
-]
-
-[[package]]
-name = "aid-evaluation"
-version = "0.1.0"
-source = { editable = "packages/evaluation" }
-dependencies = [
-    { name = "aid-diagnosis-engine" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-diagnosis-engine", editable = "packages/diagnosis-engine" },
-    { name = "pydantic", specifier = ">=2.9" },
-]
-
-[[package]]
-name = "aid-ingestion"
-version = "0.0.0"
-source = { editable = "workers/ingestion" }
-dependencies = [
-    { name = "aid-contracts" },
-    { name = "aid-db" },
-    { name = "aid-observability" },
-    { name = "aid-security" },
-    { name = "asyncpg" },
-    { name = "httpx" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-contracts", editable = "packages/contracts" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "aid-security", editable = "packages/security" },
-    { name = "asyncpg", specifier = ">=0.30" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-knowledge"
-version = "0.1.0"
-source = { editable = "packages/knowledge" }
-dependencies = [
-    { name = "aid-db" },
-    { name = "aid-diagnosis-engine" },
-    { name = "aid-security" },
-    { name = "pypdf" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-db", editable = "packages/db" },
-    { name = "aid-diagnosis-engine", editable = "packages/diagnosis-engine" },
-    { name = "aid-security", editable = "packages/security" },
-    { name = "pypdf", specifier = ">=5.0" },
-]
-
-[[package]]
-name = "aid-notifier"
-version = "0.0.0"
-source = { editable = "workers/notifier" }
-dependencies = [
-    { name = "aid-alerts" },
-    { name = "aid-db" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "pywebpush" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-alerts", editable = "packages/alerts" },
-    { name = "aid-db", editable = "packages/db" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "pywebpush", specifier = ">=2.0" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-observability"
-version = "0.1.0"
-source = { editable = "packages/observability" }
-dependencies = [
-    { name = "httpx" },
-    { name = "opentelemetry-api" },
-    { name = "opentelemetry-sdk" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "opentelemetry-api", specifier = ">=1.30" },
-    { name = "opentelemetry-sdk", specifier = ">=1.30" },
-]
-
-[[package]]
-name = "aid-relay"
-version = "0.0.0"
-source = { editable = "workers/relay" }
-dependencies = [
-    { name = "aid-db" },
-    { name = "aid-observability" },
-    { name = "aio-pika" },
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-db", editable = "packages/db" },
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "aio-pika", specifier = ">=10.2.1,<11" },
-    { name = "asyncpg", specifier = ">=0.30" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
-]
-
-[[package]]
-name = "aid-security"
-version = "0.1.0"
-source = { editable = "packages/security" }
-dependencies = [
-    { name = "regex" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "regex", specifier = ">=2024.11.6,<2026.10" }]
-
-[[package]]
-name = "aid-worker"
-version = "0.0.0"
-source = { editable = "workers/runtime" }
-dependencies = [
-    { name = "aid-connector-worker" },
-    { name = "aid-correlation-worker" },
-    { name = "aid-diagnosis-worker" },
-    { name = "aid-ingestion" },
-    { name = "aid-notifier" },
-    { name = "aid-observability" },
-    { name = "aid-relay" },
-    { name = "fastapi" },
-    { name = "opentelemetry-exporter-gcp-trace" },
-    { name = "uvicorn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aid-connector-worker", editable = "workers/connectors" },
-    { name = "aid-correlation-worker", editable = "workers/correlation" },
-    { name = "aid-diagnosis-worker", editable = "workers/diagnosis" },
-    { name = "aid-ingestion", editable = "workers/ingestion" },
-    { name = "aid-notifier", editable = "workers/notifier" },
-    { name = "aid-observability", editable = "packages/observability" },
-    { name = "aid-relay", editable = "workers/relay" },
-    { name = "fastapi", specifier = ">=0.162" },
-    { name = "opentelemetry-exporter-gcp-trace", specifier = ">=1.9" },
-    { name = "uvicorn", specifier = ">=0.54" },
+    "soren",
+    "soren-agent",
+    "soren-alerts",
+    "soren-api",
+    "soren-connector-worker",
+    "soren-connectors",
+    "soren-contracts",
+    "soren-correlation",
+    "soren-correlation-worker",
+    "soren-db",
+    "soren-diagnosis-engine",
+    "soren-diagnosis-worker",
+    "soren-evaluation",
+    "soren-ingestion",
+    "soren-knowledge",
+    "soren-notifier",
+    "soren-observability",
+    "soren-relay",
+    "soren-security",
+    "soren-worker",
 ]
 
 [[package]]
@@ -1373,45 +988,6 @@ wheels = [
 ]
 
 [[package]]
-name = "jayv-doctor"
-version = "0.0.0"
-source = { virtual = "." }
-
-[package.dev-dependencies]
-dev = [
-    { name = "datamodel-code-generator" },
-    { name = "httpx" },
-    { name = "hypothesis" },
-    { name = "hypothesis-jsonschema" },
-    { name = "import-linter" },
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "types-jsonschema" },
-    { name = "types-regex" },
-]
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "datamodel-code-generator", specifier = ">=0.35" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "hypothesis", specifier = ">=6.140" },
-    { name = "hypothesis-jsonschema", specifier = ">=0.23" },
-    { name = "import-linter", specifier = ">=2.3" },
-    { name = "mypy", specifier = ">=1.18" },
-    { name = "pytest", specifier = ">=8.4" },
-    { name = "pytest-asyncio", specifier = ">=1.0" },
-    { name = "pytest-cov", specifier = ">=7.0" },
-    { name = "ruff", specifier = "==0.17.3" },
-    { name = "types-jsonschema", specifier = ">=4.25" },
-    { name = "types-regex", specifier = ">=2024.11.6,<2026.10" },
-]
-
-[[package]]
 name = "jinja2"
 version = "3.1.6"
 source = { registry = "https://pypi.org/simple" }
@@ -2254,6 +1830,430 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a2/87/a6771e1546d97e7e041b6ae58d80074f81b7d5121207425c964ddf5cfdbd/sniffio-1.3.1.tar.gz", hash = "sha256:f4324edc670a0f49750a81b895f35c3adb843cca46f0530f79fc1babb23789dc", size = 20372, upload-time = "2024-02-25T23:20:04.057Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl", hash = "sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2", size = 10235, upload-time = "2024-02-25T23:20:01.196Z" },
+]
+
+[[package]]
+name = "soren"
+version = "0.0.0"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "datamodel-code-generator" },
+    { name = "httpx" },
+    { name = "hypothesis" },
+    { name = "hypothesis-jsonschema" },
+    { name = "import-linter" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "types-jsonschema" },
+    { name = "types-regex" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "datamodel-code-generator", specifier = ">=0.35" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "hypothesis", specifier = ">=6.140" },
+    { name = "hypothesis-jsonschema", specifier = ">=0.23" },
+    { name = "import-linter", specifier = ">=2.3" },
+    { name = "mypy", specifier = ">=1.18" },
+    { name = "pytest", specifier = ">=8.4" },
+    { name = "pytest-asyncio", specifier = ">=1.0" },
+    { name = "pytest-cov", specifier = ">=7.0" },
+    { name = "ruff", specifier = "==0.17.3" },
+    { name = "types-jsonschema", specifier = ">=4.25" },
+    { name = "types-regex", specifier = ">=2024.11.6,<2026.10" },
+]
+
+[[package]]
+name = "soren-agent"
+version = "0.1.0"
+source = { editable = "apps/agent" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "httpx" },
+    { name = "soren-connectors" },
+    { name = "soren-contracts" },
+    { name = "soren-ingestion" },
+    { name = "soren-security" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "soren-connectors", editable = "packages/connectors" },
+    { name = "soren-contracts", editable = "packages/contracts" },
+    { name = "soren-ingestion", editable = "workers/ingestion" },
+    { name = "soren-security", editable = "packages/security" },
+]
+
+[[package]]
+name = "soren-alerts"
+version = "0.1.0"
+source = { editable = "packages/alerts" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx", specifier = ">=0.28" }]
+
+[[package]]
+name = "soren-api"
+version = "0.0.0"
+source = { editable = "apps/api" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "opentelemetry-exporter-gcp-monitoring" },
+    { name = "opentelemetry-exporter-gcp-trace" },
+    { name = "opentelemetry-instrumentation-fastapi" },
+    { name = "opentelemetry-sdk" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "soren-alerts" },
+    { name = "soren-connectors" },
+    { name = "soren-contracts" },
+    { name = "soren-correlation" },
+    { name = "soren-db" },
+    { name = "soren-knowledge" },
+    { name = "soren-observability" },
+    { name = "soren-security" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.30" },
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "opentelemetry-exporter-gcp-monitoring", specifier = ">=1.9.0a0" },
+    { name = "opentelemetry-exporter-gcp-trace", specifier = ">=1.9" },
+    { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.50b0" },
+    { name = "opentelemetry-sdk", specifier = ">=1.30" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15" },
+    { name = "soren-alerts", editable = "packages/alerts" },
+    { name = "soren-connectors", editable = "packages/connectors" },
+    { name = "soren-contracts", editable = "packages/contracts" },
+    { name = "soren-correlation", editable = "packages/correlation" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "soren-knowledge", editable = "packages/knowledge" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "soren-security", editable = "packages/security" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+    { name = "uvicorn", specifier = ">=0.54" },
+]
+
+[[package]]
+name = "soren-connector-worker"
+version = "0.0.0"
+source = { editable = "workers/connectors" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "soren-connectors" },
+    { name = "soren-db" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "soren-connectors", editable = "packages/connectors" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-connectors"
+version = "0.1.0"
+source = { editable = "packages/connectors" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "soren-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15" },
+    { name = "soren-contracts", editable = "packages/contracts" },
+]
+
+[[package]]
+name = "soren-contracts"
+version = "0.1.0"
+source = { editable = "packages/contracts" }
+dependencies = [
+    { name = "jsonschema" },
+    { name = "pydantic" },
+    { name = "rfc3339-validator" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jsonschema", specifier = ">=4.25" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "rfc3339-validator", specifier = ">=0.1.4" },
+]
+
+[[package]]
+name = "soren-correlation"
+version = "0.1.0"
+source = { editable = "packages/correlation" }
+
+[[package]]
+name = "soren-correlation-worker"
+version = "0.0.0"
+source = { editable = "workers/correlation" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "soren-correlation" },
+    { name = "soren-db" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "soren-correlation", editable = "packages/correlation" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-db"
+version = "0.1.0"
+source = { editable = "packages/db" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "soren-observability" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.30" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-diagnosis-engine"
+version = "2026.10.1"
+source = { editable = "packages/diagnosis-engine" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic", specifier = ">=2.4" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pydantic", specifier = ">=2.11" },
+]
+
+[[package]]
+name = "soren-diagnosis-worker"
+version = "0.0.0"
+source = { editable = "workers/diagnosis" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "soren-alerts" },
+    { name = "soren-db" },
+    { name = "soren-diagnosis-engine" },
+    { name = "soren-knowledge" },
+    { name = "soren-observability" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "weasyprint" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "soren-alerts", editable = "packages/alerts" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "soren-diagnosis-engine", editable = "packages/diagnosis-engine" },
+    { name = "soren-knowledge", editable = "packages/knowledge" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+    { name = "weasyprint", specifier = ">=66" },
+]
+
+[[package]]
+name = "soren-evaluation"
+version = "0.1.0"
+source = { editable = "packages/evaluation" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "soren-diagnosis-engine" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "soren-diagnosis-engine", editable = "packages/diagnosis-engine" },
+]
+
+[[package]]
+name = "soren-ingestion"
+version = "0.0.0"
+source = { editable = "workers/ingestion" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "httpx" },
+    { name = "soren-contracts" },
+    { name = "soren-db" },
+    { name = "soren-observability" },
+    { name = "soren-security" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.30" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "soren-contracts", editable = "packages/contracts" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "soren-security", editable = "packages/security" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-knowledge"
+version = "0.1.0"
+source = { editable = "packages/knowledge" }
+dependencies = [
+    { name = "pypdf" },
+    { name = "soren-db" },
+    { name = "soren-diagnosis-engine" },
+    { name = "soren-security" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pypdf", specifier = ">=5.0" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "soren-diagnosis-engine", editable = "packages/diagnosis-engine" },
+    { name = "soren-security", editable = "packages/security" },
+]
+
+[[package]]
+name = "soren-notifier"
+version = "0.0.0"
+source = { editable = "workers/notifier" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "pywebpush" },
+    { name = "soren-alerts" },
+    { name = "soren-db" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pywebpush", specifier = ">=2.0" },
+    { name = "soren-alerts", editable = "packages/alerts" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-observability"
+version = "0.1.0"
+source = { editable = "packages/observability" }
+dependencies = [
+    { name = "httpx" },
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "opentelemetry-api", specifier = ">=1.30" },
+    { name = "opentelemetry-sdk", specifier = ">=1.30" },
+]
+
+[[package]]
+name = "soren-relay"
+version = "0.0.0"
+source = { editable = "workers/relay" }
+dependencies = [
+    { name = "aio-pika" },
+    { name = "asyncpg" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "soren-db" },
+    { name = "soren-observability" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aio-pika", specifier = ">=10.2.1,<11" },
+    { name = "asyncpg", specifier = ">=0.30" },
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "soren-db", editable = "packages/db" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+]
+
+[[package]]
+name = "soren-security"
+version = "0.1.0"
+source = { editable = "packages/security" }
+dependencies = [
+    { name = "regex" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "regex", specifier = ">=2024.11.6,<2026.10" }]
+
+[[package]]
+name = "soren-worker"
+version = "0.0.0"
+source = { editable = "workers/runtime" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "opentelemetry-exporter-gcp-trace" },
+    { name = "soren-connector-worker" },
+    { name = "soren-correlation-worker" },
+    { name = "soren-diagnosis-worker" },
+    { name = "soren-ingestion" },
+    { name = "soren-notifier" },
+    { name = "soren-observability" },
+    { name = "soren-relay" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162" },
+    { name = "opentelemetry-exporter-gcp-trace", specifier = ">=1.9" },
+    { name = "soren-connector-worker", editable = "workers/connectors" },
+    { name = "soren-correlation-worker", editable = "workers/correlation" },
+    { name = "soren-diagnosis-worker", editable = "workers/diagnosis" },
+    { name = "soren-ingestion", editable = "workers/ingestion" },
+    { name = "soren-notifier", editable = "workers/notifier" },
+    { name = "soren-observability", editable = "packages/observability" },
+    { name = "soren-relay", editable = "workers/relay" },
+    { name = "uvicorn", specifier = ">=0.54" },
 ]
 
 [[package]]

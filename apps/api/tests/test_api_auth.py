@@ -4,11 +4,11 @@ from typing import Annotated, Any
 
 import jwt
 import pytest
-from aid_api.core.auth import Claims, TokenVerifier, get_verifier, require_aal2
-from aid_api.main import create_app
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Depends
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, TokenVerifier, get_verifier, require_aal2
+from soren_api.main import create_app
 
 ISSUER = "http://auth.test/auth/v1"
 USER_ID = "00000000-0000-4000-8000-0000000a0001"

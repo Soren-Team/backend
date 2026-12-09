@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 
 import pytest
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
-from aid_api.privacy.repo import PrivacyRepository, get_privacy_repository
-from aid_api.privacy.schemas import (
+from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
+from soren_api.privacy.repo import PrivacyRepository, get_privacy_repository
+from soren_api.privacy.schemas import (
     DeletionRequest,
     PrivacySettings,
     Reindex,
@@ -12,7 +13,6 @@ from aid_api.privacy.schemas import (
     RetentionChange,
     SubjectEvents,
 )
-from fastapi.testclient import TestClient
 
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
 

@@ -1,7 +1,7 @@
 """Nomes de coluna aceitos para cada campo do Contrato de evento (#11): a API sugere o
 mapeamento com eles, e o worker de ingestão reconhece as colunas com os mesmos nomes."""
 
-from aid_contracts.aliases import FIELDS, apply_mapping, suggest
+from soren_contracts.aliases import FIELDS, apply_mapping, suggest
 
 
 def test_sugere_cada_campo_pela_primeira_coluna_reconhecida_sem_repetir_coluna() -> None:

@@ -3,8 +3,8 @@ from types import TracebackType
 from typing import Any, Self, cast
 
 import pytest
-from aid_api.core.auth import Claims
-from aid_api.core.db import tenant_tx
+from soren_api.core.auth import Claims
+from soren_api.core.db import tenant_tx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 
@@ -59,7 +59,7 @@ async def test_tenant_tx_assume_authenticated_com_as_claims_do_jwt() -> None:
     assert "set_config('role', :role, true)" in jwt_claims[0]
     assert jwt_claims[1] is not None
     assert jwt_claims[1]["role"] == "authenticated"
-    assert "doctor.access_problem()" in membership[0]
+    assert "soren.access_problem()" in membership[0]
     assert "set_config('request.jwt.claims'" in jwt_claims[0]
     assert jwt_claims[1] is not None
     assert json.loads(jwt_claims[1]["claims"]) == {"sub": "u1"}
@@ -79,7 +79,7 @@ class MfaConnection(FakeConnection):
 
 @pytest.mark.asyncio
 async def test_tenant_tx_pede_o_mfa_quando_a_organizacao_o_exige() -> None:
-    from aid_api.core.errors import ApiError
+    from soren_api.core.errors import ApiError
 
     engine = FakeEngine()
     engine.connection = MfaConnection()
@@ -106,7 +106,7 @@ async def test_tenant_tx_sem_conferir_acesso_deixa_o_me_responder() -> None:
 
 @pytest.mark.asyncio
 async def test_tenant_tx_recusa_quem_perdeu_o_vinculo_com_o_token_ainda_valido() -> None:
-    from aid_api.core.errors import ApiError
+    from soren_api.core.errors import ApiError
 
     engine = FakeEngine()
     engine.connection = RevokedConnection()

@@ -31,4 +31,4 @@ Base: `https://<API>/scim/v2`, com `Authorization: Bearer <token SCIM>`. Respost
 | `PATCH /Users/{id}` | `Operations` com `replace` de `active`, pelo `path` (Entra ID) ou no objeto `value` (Okta) |
 | `DELETE /Users/{id}` | Apaga e tira o acesso → `204` |
 
-Desativar ou apagar remove o Vínculo do Doctor (o do Owner fica) de toda conta com aquele e-mail. As sessões no Supabase Auth só são apagadas quando o e-mail é de um domínio verificado da Organização e havia Vínculo: elas valem para o projeto inteiro, e o token SCIM de uma Organização não desloga quem não é dela. A linha de `public.organization_members` fica. Token errado → `401` no formato de erro do SCIM.
+Desativar ou apagar remove o Vínculo do Soren (o do Owner fica) de toda conta com aquele e-mail. As sessões no Supabase Auth só são apagadas quando o e-mail é de um domínio verificado da Organização e havia Vínculo: elas valem para o projeto inteiro, e o token SCIM de uma Organização não desloga quem não é dela. A linha de `public.organization_members` fica. Token errado → `401` no formato de erro do SCIM.

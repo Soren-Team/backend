@@ -7,8 +7,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -31,8 +31,8 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 async def test_cadastro_recusa_metadados_e_segredo_aparece_uma_vez(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_alerts import network
-    from aid_api.core import db
+    from soren_alerts import network
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
 
@@ -50,10 +50,10 @@ async def test_cadastro_recusa_metadados_e_segredo_aparece_uma_vez(
             " :ea), (:n, '00000000-0000-0000-0000-000000000000', 'authenticated',"
             " 'authenticated', :en)",
             "insert into public.organizations (id, name, slug) values (:t, 'Hooks', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :a, 'member'), (:t, :n, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :a, 'admin'), (:t, :n, 'analyst')",
         ):
             await connection.execute(
@@ -99,7 +99,7 @@ async def test_cadastro_recusa_metadados_e_segredo_aparece_uma_vez(
                 assert (refused.status_code, refused.json()["code"]) == (422, "unsafe_url"), unsafe
             body = {
                 "name": "ITSM",
-                "url": "https://itsm.acme.com.br/aid",
+                "url": "https://itsm.acme.com.br/soren",
                 "events": ["incident.opened", "incident.resolved"],
             }
             created = await client.post(
@@ -119,7 +119,7 @@ async def test_cadastro_recusa_metadados_e_segredo_aparece_uma_vez(
             async with engine.begin() as connection:
                 stored = await connection.scalar(
                     text(
-                        "select count(*) from doctor.idempotency_keys"
+                        "select count(*) from soren.idempotency_keys"
                         " where response_body like '%whsec_%'"
                     )
                 )
@@ -141,9 +141,7 @@ async def test_cadastro_recusa_metadados_e_segredo_aparece_uma_vez(
             assert (await client.get("/api/v1/webhooks")).status_code == 403
     finally:
         async with engine.begin() as connection:
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

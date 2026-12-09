@@ -1,5 +1,5 @@
-from aid_knowledge.chunking import chunk_text, estimate_tokens
-from aid_knowledge.search import rrf
+from soren_knowledge.chunking import chunk_text, estimate_tokens
+from soren_knowledge.search import rrf
 
 
 def doc(paragraphs: int, words: int = 60) -> str:

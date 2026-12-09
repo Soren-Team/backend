@@ -8,7 +8,7 @@ Ticket #35. Roteiro da implantação piloto e da medição. O relatório final �
 2. **Conector GCP** configurado para as integrações de produção ([guia](../guia/conector-gcp.md)).
 3. **Histórico:** importação dos 100+ incidentes recentes ([guia](../guia/importacao.md)). Eles também formam o dataset real da avaliação (#30, `docs/operations/avaliacao.md`).
 4. **Treinamento (1 h):**
-   - 10 min: o que o Doctor faz e o que não faz (Recomendação é ação humana; Confiança heurística);
+   - 10 min: o que o Soren faz e o que não faz (Recomendação é ação humana; Confiança heurística);
    - 15 min: Integrações, Conector e Importação;
    - 20 min: um Incidente real, do Diagnóstico ao Relatório, com a revisão (**Aceitar**, **Corrigir**, **Rejeitar**);
    - 15 min: perguntas e o combinado da medição (revisar todo Diagnóstico do piloto).

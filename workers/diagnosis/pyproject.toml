@@ -1,25 +1,25 @@
 [project]
-name = "aid-diagnosis-worker"
+name = "soren-diagnosis-worker"
 version = "0.0.0"
 description = "Worker de diagnóstico: Regras sobre a Execução fechada e abertura de Incidentes"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-alerts",
-    "aid-observability",
-    "aid-knowledge",
-    "aid-db",
-    "aid-diagnosis-engine",
+    "soren-alerts",
+    "soren-observability",
+    "soren-knowledge",
+    "soren-db",
+    "soren-diagnosis-engine",
     "fastapi>=0.162",
     "sqlalchemy[asyncio]>=2.0",
     "weasyprint>=66",
 ]
 
 [tool.uv.sources]
-aid-alerts = { workspace = true }
-aid-observability = { workspace = true }
-aid-knowledge = { workspace = true }
-aid-db = { workspace = true }
-aid-diagnosis-engine = { workspace = true }
+soren-alerts = { workspace = true }
+soren-observability = { workspace = true }
+soren-knowledge = { workspace = true }
+soren-db = { workspace = true }
+soren-diagnosis-engine = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

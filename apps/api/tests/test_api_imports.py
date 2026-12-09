@@ -2,14 +2,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from aid_api.core.auth import Claims, get_bearer_token, get_claims
-from aid_api.core.errors import ApiError
-from aid_api.core.storage import Head, Storage, get_storage
-from aid_api.imports.content import MISMATCH
-from aid_api.imports.repo import CreatedRow, ImportRepository, get_import_repository
-from aid_api.imports.schemas import Import, NewImport
-from aid_api.main import create_app
 from fastapi.testclient import TestClient
+from soren_api.core.auth import Claims, get_bearer_token, get_claims
+from soren_api.core.errors import ApiError
+from soren_api.core.storage import Head, Storage, get_storage
+from soren_api.imports.content import MISMATCH
+from soren_api.imports.repo import CreatedRow, ImportRepository, get_import_repository
+from soren_api.imports.schemas import Import, NewImport
+from soren_api.main import create_app
 
 USER_ID = "00000000-0000-4000-8000-0000000a0001"
 TENANT_ID = "00000000-0000-4000-8000-00000000ac01"
@@ -75,7 +75,7 @@ class FakeStorage(Storage):
         self.signed: list[tuple[str, str]] = []
         self.read: list[str] = []
 
-    async def sign_upload(self, token: str, path: str, bucket: str = "doctor-raw-logs") -> str:
+    async def sign_upload(self, token: str, path: str, bucket: str = "soren-raw-logs") -> str:
         self.signed.append((token, path))
         return f"https://storage.test/upload/{path}?token=assinado"
 
@@ -227,7 +227,7 @@ def test_arquivo_vazio_no_storage_e_recusado() -> None:
 
 def test_erro_do_storage_vira_503() -> None:
     class Down(FakeStorage):
-        async def sign_upload(self, token: str, path: str, bucket: str = "doctor-raw-logs") -> str:
+        async def sign_upload(self, token: str, path: str, bucket: str = "soren-raw-logs") -> str:
             raise ApiError(503, "storage_unavailable", "Armazenamento indisponível.")
 
     response = client(claims("analyst"), storage=Down()).post(

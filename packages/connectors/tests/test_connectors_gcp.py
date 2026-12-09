@@ -8,12 +8,12 @@ from typing import Any
 
 import httpx
 import pytest
-from aid_connectors.base import Batch, ConnectorError, Secret
-from aid_connectors.gcp.auth import Endpoints
-from aid_connectors.gcp.connector import GcpLoggingConnector
-from aid_connectors.testing import ConnectorContractTests
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from soren_connectors.base import Batch, ConnectorError, Secret
+from soren_connectors.gcp.auth import Endpoints
+from soren_connectors.gcp.connector import GcpLoggingConnector
+from soren_connectors.testing import ConnectorContractTests
 
 FIXTURES = Path(__file__).parent / "fixtures" / "gcp"
 NOW = datetime(2026, 11, 2, 14, 10, tzinfo=UTC)
@@ -35,7 +35,7 @@ def service_account_key() -> str:
     return json.dumps(
         {
             "type": "service_account",
-            "client_email": "doctor-reader@acme-integracoes.iam.gserviceaccount.com",
+            "client_email": "soren-reader@acme-integracoes.iam.gserviceaccount.com",
             "private_key": pem,
             "token_uri": "https://oauth2.googleapis.com/token",
         }
@@ -172,7 +172,7 @@ def test_sem_logging_viewer_o_teste_diz_qual_permissao_falta() -> None:
     assert not result.ok
     assert "logging.logEntries.list" in result.message
     assert "roles/logging.viewer" in result.message
-    assert "doctor-reader@acme-integracoes.iam.gserviceaccount.com" in result.message
+    assert "soren-reader@acme-integracoes.iam.gserviceaccount.com" in result.message
     assert "acme-integracoes" in result.message
 
 
@@ -294,7 +294,7 @@ def test_api_desativada_tem_mensagem_propria() -> None:
 
 
 def test_mensagem_que_nao_e_texto_nao_derruba_a_coleta() -> None:
-    from aid_connectors.gcp.mapping import to_event
+    from soren_connectors.gcp.mapping import to_event
 
     event = to_event(
         {
@@ -307,7 +307,7 @@ def test_mensagem_que_nao_e_texto_nao_derruba_a_coleta() -> None:
 
 
 def test_entradas_sem_insert_id_no_mesmo_instante_tem_ids_diferentes() -> None:
-    from aid_connectors.gcp.mapping import to_event
+    from soren_connectors.gcp.mapping import to_event
 
     first = to_event({"timestamp": "2026-11-02T14:05:00Z", "textPayload": "a"})
     second = to_event({"timestamp": "2026-11-02T14:05:00Z", "textPayload": "b"})
@@ -375,15 +375,15 @@ def test_teste_sem_previa_le_so_uma_entrada() -> None:
 )
 def test_endpoints_trocados_so_aceitam_loopback(url: str) -> None:
     with pytest.raises(ValueError, match="loopback"):
-        Endpoints.from_environment({"AID_GCP_OAUTH_URL": url})
+        Endpoints.from_environment({"SOREN_GCP_OAUTH_URL": url})
 
 
 def test_endpoints_do_e2e_e_padrao_do_google() -> None:
     assert Endpoints.from_environment({}).oauth == "https://oauth2.googleapis.com/token"
     local = Endpoints.from_environment(
         {
-            "AID_GCP_OAUTH_URL": "http://127.0.0.1:8095/token",
-            "AID_GCP_LOGGING_URL": "http://127.0.0.1:8095/v2/entries:list",
+            "SOREN_GCP_OAUTH_URL": "http://127.0.0.1:8095/token",
+            "SOREN_GCP_LOGGING_URL": "http://127.0.0.1:8095/v2/entries:list",
         }
     )
     assert local.logging == "http://127.0.0.1:8095/v2/entries:list"

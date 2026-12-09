@@ -7,8 +7,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -36,7 +36,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 async def test_admin_cria_altera_e_remove_e_analyst_so_le(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     tenant, integration, admin, analyst, connector = (str(uuid4()) for _ in range(5))
@@ -47,14 +47,14 @@ async def test_admin_cria_altera_e_remove_e_analyst_so_le(
             " :ea), (:n, '00000000-0000-0000-0000-000000000000', 'authenticated',"
             " 'authenticated', :en)",
             "insert into public.organizations (id, name, slug) values (:t, 'Mapa', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :a, 'member'), (:t, :n, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :a, 'admin'), (:t, :n, 'analyst')",
-            "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+            "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
             " environment) values (:i, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
-            "insert into doctor.connectors (id, tenant_id, integration_id, provider, name, config)"
+            "insert into soren.connectors (id, tenant_id, integration_id, provider, name, config)"
             " values (:c, :t, :i, 'gcp', 'GCP', '{}')",
         ):
             await connection.execute(
@@ -130,9 +130,7 @@ async def test_admin_cria_altera_e_remove_e_analyst_so_le(
             assert (await client.get(base)).json() == []
     finally:
         async with engine.begin() as connection:
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

@@ -6,7 +6,7 @@ Exigem `Authorization: Bearer <JWT do Supabase Auth>`. Salvo `accept`, exigem Ow
 |---|---|
 | `GET /api/v1/memberships` | Membros da Organização ativa |
 | `PATCH /api/v1/memberships/{id}` | Muda o Papel: `{ "role": "viewer" }` |
-| `DELETE /api/v1/memberships/{id}` | Tira o acesso ao Doctor; o Vínculo no jayv-coder continua |
+| `DELETE /api/v1/memberships/{id}` | Tira o acesso ao Soren; o Vínculo no jayv-coder continua |
 | `GET /api/v1/invitations` | Convites pendentes |
 | `POST /api/v1/invitations` | Convida: `{ "email": "...", "role": "analyst" }` → `201 { "id": "uuid" }` |
 | `POST /api/v1/invitations/{id}/resend` | Gera outro token e reenvia; o anterior deixa de valer |

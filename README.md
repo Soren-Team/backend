@@ -1,4 +1,4 @@
-# Integration AI Doctor
+# Soren
 
 Plataforma SaaS B2B que coleta, correlaciona e diagnostica falhas em integrações corporativas (SAP, Salesforce, Google Cloud), com regras determinísticas, RAG e LLM, apresentando causas prováveis com evidências verificáveis.
 
@@ -13,7 +13,7 @@ Plataforma SaaS B2B que coleta, correlaciona e diagnostica falhas em integraçõ
 | [docs/backlog/](docs/backlog/) | 53 tickets em 10 milestones (Sprint 1 → v1.0) |
 
 ## Stack
-Supabase (Postgres + pgvector, Auth, Storage, Realtime, Vault) · Python 3.12 + FastAPI · Cloud Run + Pub/Sub (ou Railway + RabbitMQ) · app no site da JayV (Next.js, `/doctor` em JayV-Coder/site — ADR-0023) · Claude / Vertex AI · Terraform.
+Supabase (Postgres + pgvector, Auth, Storage, Realtime, Vault) · Python 3.12 + FastAPI · Cloud Run + Pub/Sub (ou Railway + RabbitMQ) · app no site da Soren (Next.js, `/app` em Soren-Team/site — ADR-0023) · Claude / Vertex AI · Terraform.
 
 ## Desenvolvimento
 Requisitos: Node 22 com pnpm 9 (`corepack enable`), [uv](https://docs.astral.sh/uv/) e GNU make. Docker e Supabase CLI são necessários a partir do ticket #2.
@@ -26,15 +26,15 @@ make check       # lint + typecheck + testes (o mesmo que o CI)
 
 | Pasta | Conteúdo |
 |---|---|
-| `apps/api` | FastAPI; o app fica no site da JayV (JayV-Coder/site, `/doctor`, ADR-0023) |
-| `vendor/supabase` | submódulo `JayV-Coder/supabase`: migrações (`*_doctor_*`) e testes de banco (`tests/doctor/`) |
+| `apps/api` | FastAPI; o app fica no site da Soren (Soren-Team/site, `/app`, ADR-0023) |
+| `vendor/supabase` | submódulo `Soren-Team/supabase`: migrações (`*_soren_*`) e testes de banco (`tests/app/`) |
 | `workers/*` | ingestion, correlation, diagnosis, connectors, retention |
 | `packages/*` | contracts, connectors, diagnosis-engine, knowledge, security |
 | `supabase/` | migrações, seed e testes pgTAP |
 | `.railway/railway.ts` | Railway (única infraestrutura), com RabbitMQ (ADR-0024, ADR-0027) |
 | `tests/*` | integração, segurança, avaliação, carga |
 
-As telas do Doctor ficam no site da JayV (JayV-Coder/site, `/[locale]/doctor`, ADR-0023), que fala com esta API pelo servidor (`DOCTOR_API_URL`). Os testes de integração da API e dos workers rodam contra a stack local (`supabase start`) com `INTEGRATION_DB_URL`.
+As telas do Soren ficam no site da Soren (Soren-Team/site, `/[locale]/app`, ADR-0023), que fala com esta API pelo servidor (`SOREN_API_URL`). Os testes de integração da API e dos workers rodam contra a stack local (`supabase start`) com `INTEGRATION_DB_URL`.
 
 Pacotes TS são workspaces pnpm (orquestrados pelo Turborepo). Pacotes Python são membros do workspace uv em `pyproject.toml`; nomes de arquivos de teste Python são únicos no repositório.
 

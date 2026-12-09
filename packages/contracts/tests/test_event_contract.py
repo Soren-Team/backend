@@ -5,15 +5,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from aid_contracts import (
+from hypothesis import HealthCheck, given, settings
+from hypothesis_jsonschema import from_schema
+from soren_contracts import (
     EVENT_SCHEMA_V1,
     EventV1,
     EventValidationError,
     to_json_dict,
     validate_event,
 )
-from hypothesis import HealthCheck, given, settings
-from hypothesis_jsonschema import from_schema
 
 CONTRACTS = Path(__file__).resolve().parent.parent
 FIXTURES = CONTRACTS / "fixtures" / "event.v1"

@@ -1,12 +1,12 @@
 [project]
-name = "aid-connectors"
+name = "soren-connectors"
 version = "0.1.0"
 description = "Contrato comum dos Conectores, runtime de Sincronização e conector fake"
 requires-python = ">=3.12,<3.13"
-dependencies = ["aid-contracts", "httpx>=0.28", "pyjwt[crypto]>=2.15"]
+dependencies = ["soren-contracts", "httpx>=0.28", "pyjwt[crypto]>=2.15"]
 
 [tool.uv.sources]
-aid-contracts = { workspace = true }
+soren-contracts = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

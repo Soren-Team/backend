@@ -49,9 +49,9 @@ Só ids, títulos e links, nunca Eventos brutos nem dados de log. O conteúdo é
 
 | Cabeçalho | Valor |
 |---|---|
-| `X-AID-Event` | o evento |
-| `X-AID-Delivery` | o id desta entrega (muda no "Reenviar") |
-| `X-AID-Signature` | `t=<segundos Unix>,v1=<hex>`, com `v1 = HMAC-SHA256(segredo, "<t>.<corpo>")` |
+| `X-SOREN-Event` | o evento |
+| `X-SOREN-Delivery` | o id desta entrega (muda no "Reenviar") |
+| `X-SOREN-Signature` | `t=<segundos Unix>,v1=<hex>`, com `v1 = HMAC-SHA256(segredo, "<t>.<corpo>")` |
 
 Confira a assinatura com o **corpo exato** que chegou (antes de interpretar o JSON) e recuse `t` com mais de 5 min de diferença (anti-replay). Os dois exemplos abaixo rodam no teste automatizado `packages/alerts/tests/test_docs_webhooks.py`.
 

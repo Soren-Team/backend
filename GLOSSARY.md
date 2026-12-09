@@ -1,4 +1,4 @@
-# Integration AI Doctor
+# Soren
 
 Plataforma SaaS B2B que coleta, correlaciona e diagnostica falhas em integrações corporativas (SAP, Salesforce, Google Cloud), apresentando causas prováveis com evidências verificáveis.
 

@@ -10,9 +10,9 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from aid_correlation_worker import correlate as module
-from aid_correlation_worker.close import close_idle
-from aid_correlation_worker.correlate import correlate_integration
+from soren_correlation_worker import correlate as module
+from soren_correlation_worker.close import close_idle
+from soren_correlation_worker.correlate import correlate_integration
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -29,7 +29,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
         URL.replace("postgresql://", "postgresql+asyncpg://", 1), poolclass=NullPool
     )
     async with created.begin() as connection:
-        await connection.execute(text("select doctor.ensure_event_partition('2026-11-02')"))
+        await connection.execute(text("select soren.ensure_event_partition('2026-11-02')"))
     yield created
     await created.dispose()
 
@@ -52,10 +52,10 @@ async def new_tenant(engine: AsyncEngine) -> dict[str, str]:
         t=ids["tenant"],
         s=f"t-{ids['tenant'][:30]}",
     )
-    await run(engine, "insert into doctor.tenants (id) values (:t)", t=ids["tenant"])
+    await run(engine, "insert into soren.tenants (id) values (:t)", t=ids["tenant"])
     await run(
         engine,
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:i, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
         i=ids["integration"],
         t=ids["tenant"],
@@ -72,8 +72,8 @@ async def drop_tenant(engine: AsyncEngine, ids: dict[str, str]) -> None:
         "outbox_messages",
         "integrations",
     ):
-        await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
-    await run(engine, "delete from doctor.tenants where id = :t", t=ids["tenant"])
+        await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
+    await run(engine, "delete from soren.tenants where id = :t", t=ids["tenant"])
     await run(engine, "delete from public.organizations where id = :t", t=ids["tenant"])
 
 
@@ -90,7 +90,7 @@ async def insert(
     event_id = str(uuid4())
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, execution_id, trace_id, business_reference,"
         " attributes) values (:id, :t, :i, :ts, '1.0', cast(:src as jsonb), :op, :sev, :d,"
         " :exec, :trace, :ref, cast(:attrs as jsonb))",
@@ -129,7 +129,7 @@ async def executions(engine: AsyncEngine, ids: dict[str, str]) -> list[Any]:
     return await rows(
         engine,
         "select id::text, status, event_count, duration_ms, correlation_keys, low_confidence,"
-        " closed_at from doctor.executions where tenant_id = :t and merged_into is null"
+        " closed_at from soren.executions where tenant_id = :t and merged_into is null"
         " order by first_event_at",
         t=ids["tenant"],
     )
@@ -165,7 +165,7 @@ async def test_seis_eventos_do_mockup_em_dois_lotes_fora_de_ordem(
     assert execution["correlation_keys"]["trace_id"] == ["trace-abc"]
     linked = await rows(
         engine,
-        "select count(*) as n from doctor.events where tenant_id = :t and execution_ref = :x",
+        "select count(*) as n from soren.events where tenant_id = :t and execution_ref = :x",
         t=tenant["tenant"],
         x=execution["id"],
     )
@@ -185,7 +185,7 @@ async def test_referencia_de_negocio_associa_quem_chega_depois(
     (execution,) = await executions(engine, tenant)
     found = await rows(
         engine,
-        "select correlated_by, execution_ref::text as x from doctor.events where id = :e",
+        "select correlated_by, execution_ref::text as x from soren.events where id = :e",
         e=late,
     )
     assert found[0]["correlated_by"] == "business_reference"
@@ -209,7 +209,7 @@ async def test_trace_que_chega_depois_funde_e_guarda_o_historico(
     history = await rows(
         engine,
         "select survivor_id::text as s, merged_id::text as m, merged_keys as k"
-        " from doctor.execution_merges where tenant_id = :t",
+        " from soren.execution_merges where tenant_id = :t",
         t=tenant["tenant"],
     )
     assert [(h["s"], h["m"]) for h in history] == [(first["id"], second["id"])]
@@ -217,8 +217,7 @@ async def test_trace_que_chega_depois_funde_e_guarda_o_historico(
     # A fundida continua existindo, fechada e apontando para a sobrevivente.
     gone = await rows(
         engine,
-        "select merged_into::text as m, closed_at, event_count from doctor.executions"
-        " where id = :x",
+        "select merged_into::text as m, closed_at, event_count from soren.executions where id = :x",
         x=second["id"],
     )
     assert gone[0]["m"] == first["id"]
@@ -245,7 +244,7 @@ async def test_fusao_em_cadeia_guarda_todo_o_historico(
     assert survivor["event_count"] == 7
     history = await rows(
         engine,
-        "select survivor_id::text as s, merged_id::text as m from doctor.execution_merges"
+        "select survivor_id::text as s, merged_id::text as m from soren.execution_merges"
         " where tenant_id = :t order by merged_at, merged_id",
         t=tenant["tenant"],
     )
@@ -255,7 +254,7 @@ async def test_fusao_em_cadeia_guarda_todo_o_historico(
     }
     pointers = await rows(
         engine,
-        "select merged_into::text as m from doctor.executions where id = any(cast(:ids as uuid[]))",
+        "select merged_into::text as m from soren.executions where id = any(cast(:ids as uuid[]))",
         ids=[second["id"], third["id"]],
     )
     assert {p["m"] for p in pointers} == {first["id"]}
@@ -296,7 +295,7 @@ async def test_fecha_parada_ha_5_min_e_pede_as_regras(
 
     await run(
         engine,
-        "update doctor.executions set last_activity_at = now() - interval '6 minutes'"
+        "update soren.executions set last_activity_at = now() - interval '6 minutes'"
         " where tenant_id = :t",
         t=tenant["tenant"],
     )
@@ -306,7 +305,7 @@ async def test_fecha_parada_ha_5_min_e_pede_as_regras(
     assert closed[2]["low_confidence"] is True
     queued = await rows(
         engine,
-        "select payload from doctor.outbox_messages"
+        "select payload from soren.outbox_messages"
         " where tenant_id = :t and topic = 'rules.evaluate'",
         t=tenant["tenant"],
     )
@@ -321,7 +320,7 @@ async def test_evento_tardio_reabre_a_execucao_fechada(
     await correlate(engine, tenant)
     await run(
         engine,
-        "update doctor.executions set last_activity_at = now() - interval '6 minutes'"
+        "update soren.executions set last_activity_at = now() - interval '6 minutes'"
         " where tenant_id = :t",
         t=tenant["tenant"],
     )
@@ -344,7 +343,7 @@ async def test_muitos_pendentes_pedem_continuacao(
     assert await correlate(engine, tenant) == 2
     queued = await rows(
         engine,
-        "select payload from doctor.outbox_messages"
+        "select payload from soren.outbox_messages"
         " where tenant_id = :t and topic = 'correlation.requested'",
         t=tenant["tenant"],
     )
@@ -356,7 +355,7 @@ async def test_muitos_pendentes_pedem_continuacao(
 async def test_agregado_do_dashboard_e_idempotente_e_segue_a_execucao(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    from aid_correlation_worker.stats import refresh_stats
+    from soren_correlation_worker.stats import refresh_stats
 
     await insert(engine, tenant, 0, execution_id="ok")
     await insert(engine, tenant, 1000, "ERROR", execution_id="falha")
@@ -365,7 +364,7 @@ async def test_agregado_do_dashboard_e_idempotente_e_segue_a_execucao(
         await refresh_stats(engine)
     (hour,) = await rows(
         engine,
-        "select total, failed, by_category from doctor.execution_stats_hourly where tenant_id = :t",
+        "select total, failed, by_category from soren.execution_stats_hourly where tenant_id = :t",
         t=tenant["tenant"],
     )
     assert (hour["total"], hour["failed"]) == (2, 1)
@@ -375,7 +374,7 @@ async def test_agregado_do_dashboard_e_idempotente_e_segue_a_execucao(
 def test_particoes_do_mes_atual_e_dos_dois_seguintes() -> None:
     from datetime import date
 
-    from aid_correlation_worker.audit import next_months
+    from soren_correlation_worker.audit import next_months
 
     assert next_months(date(2026, 12, 31)) == [
         date(2026, 12, 1),
@@ -388,7 +387,7 @@ def test_particoes_do_mes_atual_e_dos_dois_seguintes() -> None:
 async def test_importa_login_do_auth_uma_vez(engine: AsyncEngine, tenant: dict[str, str]) -> None:
     from uuid import uuid4
 
-    from aid_correlation_worker.audit import import_auth_events
+    from soren_correlation_worker.audit import import_auth_events
 
     user, event = str(uuid4()), str(uuid4())
     async with engine.begin() as connection:
@@ -408,8 +407,7 @@ async def test_importa_login_do_auth_uma_vez(engine: AsyncEngine, tenant: dict[s
         )
         await connection.execute(
             text(
-                "insert into doctor.memberships (tenant_id, user_id, role)"
-                " values (:t, :u, 'viewer')"
+                "insert into soren.memberships (tenant_id, user_id, role) values (:t, :u, 'viewer')"
             ),
             {"t": tenant["tenant"], "u": user},
         )
@@ -428,7 +426,7 @@ async def test_importa_login_do_auth_uma_vez(engine: AsyncEngine, tenant: dict[s
             row = (
                 await connection.execute(
                     text(
-                        "select action, host(ip) from doctor.audit_logs"
+                        "select action, host(ip) from soren.audit_logs"
                         " where tenant_id = cast(:t as uuid) and request_id = :id"
                     ),
                     {"t": tenant["tenant"], "id": event},
@@ -441,7 +439,7 @@ async def test_importa_login_do_auth_uma_vez(engine: AsyncEngine, tenant: dict[s
                 text("delete from auth.audit_log_entries where id = :id"), {"id": event}
             )
             await connection.execute(
-                text("delete from doctor.memberships where user_id = :u"), {"u": user}
+                text("delete from soren.memberships where user_id = :u"), {"u": user}
             )
             await connection.execute(
                 text("delete from public.organization_members where user_id = :u"), {"u": user}
@@ -458,7 +456,7 @@ async def test_mapa_une_salesforce_gcp_e_sap_chegando_em_lotes_separados(
     mapping = str(uuid4())
     await run(
         engine,
-        "insert into doctor.correlation_mappings (id, tenant_id, integration_id, name, keys)"
+        "insert into soren.correlation_mappings (id, tenant_id, integration_id, name, keys)"
         " values (:m, :t, :i, 'Pedido', cast(:k as jsonb))",
         m=mapping,
         t=tenant["tenant"],
@@ -507,7 +505,7 @@ async def test_mapa_une_salesforce_gcp_e_sap_chegando_em_lotes_separados(
     assert found[0]["correlation_keys"]["cross_system"] == [f"{mapping}:801XX0001"]
     stored = await rows(
         engine,
-        "select correlated_by, cross_keys from doctor.events where tenant_id = :t"
+        "select correlated_by, cross_keys from soren.events where tenant_id = :t"
         " and cross_keys is not null order by timestamp",
         t=tenant["tenant"],
     )
@@ -522,7 +520,7 @@ async def test_mapa_removido_nao_une_mais_pelas_chaves_gravadas(
     mapping = str(uuid4())
     await run(
         engine,
-        "insert into doctor.correlation_mappings (id, tenant_id, integration_id, name, keys,"
+        "insert into soren.correlation_mappings (id, tenant_id, integration_id, name, keys,"
         " window_minutes) values (:m, :t, :i, 'Pedido', cast(:k as jsonb), 10)",
         m=mapping,
         t=tenant["tenant"],
@@ -535,7 +533,7 @@ async def test_mapa_removido_nao_une_mais_pelas_chaves_gravadas(
         engine, tenant, 30 * 60_000, provider="sap", execution_id="B", attributes={"bstkd": "801"}
     )
     assert await correlate(engine, tenant) == 2
-    await run(engine, "delete from doctor.correlation_mappings where id = :m", m=mapping)
+    await run(engine, "delete from soren.correlation_mappings where id = :m", m=mapping)
     # Um Evento novo puxa A e B como vizinhos (ids fortes); sem o Mapa, a chave antiga não une.
     await insert(engine, tenant, 31 * 60_000, provider="sap", execution_id="A")
     await insert(engine, tenant, 31 * 60_000 + 1, provider="sap", execution_id="B")

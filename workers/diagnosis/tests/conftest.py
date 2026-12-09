@@ -24,7 +24,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
         URL.replace("postgresql://", "postgresql+asyncpg://", 1), poolclass=NullPool
     )
     async with created.begin() as connection:
-        await connection.execute(text("select doctor.ensure_event_partition('2026-11-02')"))
+        await connection.execute(text("select soren.ensure_event_partition('2026-11-02')"))
     yield created
     await created.dispose()
 
@@ -38,10 +38,10 @@ async def tenant(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         t=ids["tenant"],
         s=f"t-{ids['tenant'][:30]}",
     )
-    await run(engine, "insert into doctor.tenants (id) values (:t)", t=ids["tenant"])
+    await run(engine, "insert into soren.tenants (id) values (:t)", t=ids["tenant"])
     await run(
         engine,
-        "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+        "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
         " environment) values (:i, :t, 'Pedidos SF → SAP', 'salesforce', 'sap', 'prd')",
         i=ids["integration"],
         t=ids["tenant"],
@@ -68,7 +68,7 @@ async def tenant(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         "correlation_mappings",
         "integrations",
     ):
-        await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
-    await run(engine, "delete from doctor.incident_counters where tenant_id = :t", t=ids["tenant"])
-    await run(engine, "delete from doctor.tenants where id = :t", t=ids["tenant"])
+        await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
+    await run(engine, "delete from soren.incident_counters where tenant_id = :t", t=ids["tenant"])
+    await run(engine, "delete from soren.tenants where id = :t", t=ids["tenant"])
     await run(engine, "delete from public.organizations where id = :t", t=ids["tenant"])

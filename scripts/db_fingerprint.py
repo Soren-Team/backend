@@ -1,4 +1,4 @@
-"""Impressão digital do schema doctor para o drill de restauração (ticket #33): contagem por
+"""Impressão digital do schema soren para o drill de restauração (ticket #33): contagem por
 tabela e um hash de amostra (as 1.000 primeiras linhas pela chave). `--until` considera só o que
 foi gravado até o ponto da restauração (`created_at`, ou `ingested_at` nos Eventos), para
 comparar a origem (tirada depois) com o projeto restaurado nesse ponto. Tabela sem coluna de
@@ -54,7 +54,7 @@ async def take(url: str, until: datetime | None) -> dict[str, dict[str, Any]]:
                         "   order by array_position(:dates, a.attname::text) limit 1) as dated,"
                         " exists (select 1 from pg_attribute a where a.attrelid = c.oid"
                         "   and a.attname = 'id' and not a.attisdropped) as keyed"
-                        " from pg_class c where c.relnamespace = 'doctor'::regnamespace"
+                        " from pg_class c where c.relnamespace = 'soren'::regnamespace"
                         " and c.relkind in ('r', 'p') and not c.relispartition order by 1"
                     ),
                     {"dates": list(DATE_COLUMNS)},
@@ -67,14 +67,14 @@ async def take(url: str, until: datetime | None) -> dict[str, dict[str, Any]]:
                 order = "id" if table.keyed else "t::text"
                 params = {"until": until} if where else {}
                 count = await connection.scalar(
-                    text(f"select count(*) from doctor.{table.relname} t {where}"),
+                    text(f"select count(*) from soren.{table.relname} t {where}"),
                     params,
                 )
                 sample = await connection.scalar(
                     text(
                         "select md5(coalesce(string_agg(x, ',' order by n), '')) from ("
                         f" select t::text as x, row_number() over (order by {order}) as n"
-                        f" from doctor.{table.relname} t {where}"
+                        f" from soren.{table.relname} t {where}"
                         f" order by {order} limit {SAMPLE}) s"
                     ),
                     params,

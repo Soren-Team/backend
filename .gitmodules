@@ -1,4 +1,4 @@
 [submodule "vendor/supabase"]
 	path = vendor/supabase
-	url = https://github.com/JayV-Coder/supabase.git
+	url = https://github.com/Soren-Team/supabase.git
 	branch = main

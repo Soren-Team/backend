@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS = ROOT / "schemas"
-PY_PACKAGE = ROOT / "python" / "aid_contracts"
+PY_PACKAGE = ROOT / "python" / "soren_contracts"
 TS_GENERATED = ROOT / "src" / "generated"
 OPENAPI = ROOT / "openapi.json"
 API_TYPES = TS_GENERATED / "api.ts"
@@ -45,7 +45,7 @@ def generate(schema: Path) -> None:
 
 def generate_api_client() -> None:
     """O OpenAPI da API vira tipos TS: o cliente do app web nunca é escrito à mão."""
-    from aid_api.main import create_app
+    from soren_api.main import create_app
 
     openapi = json.dumps(create_app().openapi(), ensure_ascii=False, indent=2)
     OPENAPI.write_text(f"{openapi}\n", encoding="utf-8")

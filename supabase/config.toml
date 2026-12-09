@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "jayv-doctor"
+project_id = "gllbvpxudusuluygmwvp"
 
 [api]
 enabled = true
@@ -257,19 +257,19 @@ otp_expiry = 900
 
 # Templates em pt-BR (supabase/templates). Em projetos hospedados, copie em Auth → Email Templates.
 [auth.email.template.magic_link]
-subject = "Seu link de acesso ao Integration AI Doctor"
+subject = "Seu link de acesso ao Soren"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "Redefinir sua senha do Integration AI Doctor"
+subject = "Redefinir sua senha do Soren"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.confirmation]
-subject = "Confirme seu e-mail no Integration AI Doctor"
+subject = "Confirme seu e-mail no Soren"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.invite]
-subject = "Você foi convidado para o Integration AI Doctor"
+subject = "Você foi convidado para o Soren"
 content_path = "./supabase/templates/invite.html"
 
 [auth.sms]
@@ -302,7 +302,7 @@ max_frequency = "5s"
 # This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
 [auth.hook.custom_access_token]
 enabled = true
-uri = "pg-functions://postgres/doctor/custom_access_token_hook"
+uri = "pg-functions://postgres/app/custom_access_token_hook"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]

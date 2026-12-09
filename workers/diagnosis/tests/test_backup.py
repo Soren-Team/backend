@@ -7,8 +7,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from aid_diagnosis_worker.backup import BackupError, GcsTarget, StorageSource, backup_storage
-from aid_diagnosis_worker.retention import KNOWLEDGE, SupabaseStorage
+from soren_diagnosis_worker.backup import BackupError, GcsTarget, StorageSource, backup_storage
+from soren_diagnosis_worker.retention import KNOWLEDGE, SupabaseStorage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -49,7 +49,7 @@ async def upload(storage: SupabaseStorage, paths: list[str]) -> None:
 async def reset(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.execute(
-            text("delete from doctor.platform_jobs where name = 'storage_backup'")
+            text("delete from soren.platform_jobs where name = 'storage_backup'")
         )
 
 
@@ -102,9 +102,9 @@ async def test_listagem_vazia_nao_apaga_o_espelho(engine: AsyncEngine) -> None:
             return None
 
     # Bucket sem nenhum objeto na origem: a remoção dos 30 do espelho é recusada.
-    target.files = {f"doctor-vazio/{k}": v for k, v in target.files.items()}
+    target.files = {f"soren-vazio/{k}": v for k, v in target.files.items()}
     with pytest.raises(BackupError):
-        await backup_storage(engine, Nothing(), target, buckets=("doctor-vazio",))
+        await backup_storage(engine, Nothing(), target, buckets=("soren-vazio",))
     assert len(target.files) == 30
 
 
@@ -141,13 +141,13 @@ async def test_gcs_usa_o_token_da_service_account_e_pagina_a_listagem() -> None:
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        target = GcsTarget("aid-backup", client)
+        target = GcsTarget("soren-backup", client)
         assert await target.names() == {"a", "b"}
-        await target.put("doctor-knowledge/t/x y.md", b"oi", "text/markdown")
-        await target.delete("doctor-knowledge/t/x y.md")
+        await target.put("soren-knowledge/t/x y.md", b"oi", "text/markdown")
+        await target.delete("soren-knowledge/t/x y.md")
     upload_call = next(call for call in calls if call.method == "POST")
-    assert upload_call.url.params["name"] == "doctor-knowledge/t/x y.md"
+    assert upload_call.url.params["name"] == "soren-knowledge/t/x y.md"
     assert upload_call.headers["content-type"] == "text/markdown"
     delete = next(call for call in calls if call.method == "DELETE")
-    assert delete.url.raw_path.endswith(b"/o/doctor-knowledge%2Ft%2Fx%20y.md")
+    assert delete.url.raw_path.endswith(b"/o/soren-knowledge%2Ft%2Fx%20y.md")
     assert sum(call.url.host == "metadata.google.internal" for call in calls) == 1

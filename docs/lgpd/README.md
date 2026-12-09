@@ -1,6 +1,6 @@
-# LGPD no Integration AI Doctor
+# LGPD no Soren
 
-Documentos de base para o piloto. São modelos internos, não aconselhamento jurídico: o texto final de cada contrato passa pelo jurídico do cliente e do Doctor.
+Documentos de base para o piloto. São modelos internos, não aconselhamento jurídico: o texto final de cada contrato passa pelo jurídico do cliente e do Soren.
 
 | Documento | Para quê |
 |---|---|

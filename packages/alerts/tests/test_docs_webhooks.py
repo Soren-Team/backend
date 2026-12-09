@@ -1,5 +1,6 @@
 """Critério do #42: a assinatura é verificável com os exemplos da documentação. Os blocos de
-código de docs/api/webhooks.md rodam aqui contra a assinatura de verdade (`aid_alerts.signing`)."""
+código de docs/api/webhooks.md rodam aqui contra a assinatura de verdade
+(`soren_alerts.signing`)."""
 
 import json
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from aid_alerts.signing import new_secret, sign
+from soren_alerts.signing import new_secret, sign
 
 DOC = Path(__file__).resolve().parents[3] / "docs" / "api" / "webhooks.md"
 BODY = json.dumps({"version": "webhook.v1", "event": "incident.opened", "título": "ação"}).encode()

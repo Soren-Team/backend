@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from aid_security import Sanitizer
+from soren_security import Sanitizer
 
 CORPUS = Path(__file__).parent / "corpus" / "corpus.jsonl"
 SECRETS = {

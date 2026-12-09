@@ -1,5 +1,5 @@
-from aid_diagnosis_engine.incidents import incident_severity, primary
-from aid_diagnosis_engine.rules.base import RuleMatch
+from soren_diagnosis_engine.incidents import incident_severity, primary
+from soren_diagnosis_engine.rules.base import RuleMatch
 
 
 def found(code: str, hint: str) -> RuleMatch:
@@ -24,7 +24,7 @@ def test_match_principal_e_o_mais_severo_e_depois_o_primeiro_do_catalogo() -> No
 
 
 def test_titulo_em_portugues_com_a_integracao() -> None:
-    from aid_diagnosis_engine.incidents import incident_title
+    from soren_diagnosis_engine.incidents import incident_title
 
     assert incident_title("TIMEOUT", "Pedidos SF → SAP") == "Timeout · Pedidos SF → SAP"
     assert len(incident_title("TIMEOUT", "x" * 300)) == 200

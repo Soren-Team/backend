@@ -20,16 +20,16 @@ Premissa do PRD §12: **100 mil Eventos por dia** e **1.000 Diagnósticos por m�
 
 ### Conexões
 
-O `aid_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o Railway usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. Sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
+O `soren_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o Railway usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. Sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
 
 ```text
 clientes = api_max_instances × api_concurrency + Σ(max_instances de cada worker) × worker_concurrency
          = 4 × 40 + (5 × 3 + 1) × 8 = 288  ≤  supavisor_client_budget (300)
 ```
 
-O projeto Supabase é compartilhado com o jayv-coder em produção: o Doctor fica com uma **fatia** dos clientes do Supavisor (`supavisor_client_budget`). Subir serviços ou concorrência no Railway sem aumentar a fatia pode estourar o Supavisor; o dimensionamento abaixo respeita essa conta.
+O projeto Supabase é compartilhado com o jayv-coder em produção: o Soren fica com uma **fatia** dos clientes do Supavisor (`supavisor_client_budget`). Subir serviços ou concorrência no Railway sem aumentar a fatia pode estourar o Supavisor; o dimensionamento abaixo respeita essa conta.
 
-O `pool_size` do Supavisor (conexões reais no Postgres) é configurado no painel do projeto, que pertence ao jayv-coder. Ele não muda sem acordo. Para o Doctor, o que pesa são as transações curtas (o worker de ingestão grava um lote por transação, e a API faz uma por requisição). Com transações de ~20 ms, 15 conexões reais atendem centenas de clientes.
+O `pool_size` do Supavisor (conexões reais no Postgres) é configurado no painel do projeto, que pertence ao jayv-coder. Ele não muda sem acordo. Para o Soren, o que pesa são as transações curtas (o worker de ingestão grava um lote por transação, e a API faz uma por requisição). Com transações de ~20 ms, 15 conexões reais atendem centenas de clientes.
 
 ### Serviços no Railway
 
@@ -42,13 +42,13 @@ Os valores são a concorrência e as réplicas de cada serviço no Railway. O `n
 
 ### Compute do Supabase
 
-A ingestão de 3× a premissa é ~300 mil linhas por dia em `doctor.events`, particionada por mês (ADR-0011). Com a retenção de 90 dias, isso dá ~27 milhões de linhas no pior caso. O pico de 200/s por 10 min soma 120 mil linhas. Uma instância **Small** (2 GB) é o ponto de partida, a confirmar com a CPU e o I/O medidos na rodada (Metrics API do Supabase, ticket #34). O add-on é do projeto inteiro: mudar de plano é decisão conjunta com o jayv-coder.
+A ingestão de 3× a premissa é ~300 mil linhas por dia em `soren.events`, particionada por mês (ADR-0011). Com a retenção de 90 dias, isso dá ~27 milhões de linhas no pior caso. O pico de 200/s por 10 min soma 120 mil linhas. Uma instância **Small** (2 GB) é o ponto de partida, a confirmar com a CPU e o I/O medidos na rodada (Metrics API do Supabase, ticket #34). O add-on é do projeto inteiro: mudar de plano é decisão conjunta com o jayv-coder.
 
 ## Como rodar
 
 ```bash
 export API_URL=https://api.staging… RUN_ID=carga-$(date +%Y%m%d-%H%M) SINCE=$(date -u +%FT%TZ)
-INGESTION_TOKEN=aid_ing_… INTEGRATION_ID=… make load:ingestion
+INGESTION_TOKEN=soren_ing_… INTEGRATION_ID=… make load:ingestion
 USER_JWTS=jwt1,jwt2 make load:read          # em staging, suba RATE_LIMIT_PER_MINUTE na rodada
 USER_JWT=… INCIDENT_IDS=id1,id2 make load:diagnoses
 INTEGRATION_ID=… SUPABASE_DB_URL=… make load:report   # sai com 1 se alguma meta não foi atingida

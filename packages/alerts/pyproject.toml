@@ -1,5 +1,5 @@
 [project]
-name = "aid-alerts"
+name = "soren-alerts"
 version = "0.1.0"
 description = "Regras de alerta: condições, horário de silêncio e mensagens sem dados sensíveis"
 requires-python = ">=3.12,<3.13"

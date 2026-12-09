@@ -8,8 +8,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -32,7 +32,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 async def test_owner_passa_para_o_brasil_e_ve_verificacao_e_reindex(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
     tenant, owner, admin, document = (str(uuid4()) for _ in range(4))
@@ -43,16 +43,16 @@ async def test_owner_passa_para_o_brasil_e_ve_verificacao_e_reindex(
             " :eo), (:a, '00000000-0000-0000-0000-000000000000', 'authenticated',"
             " 'authenticated', :ea)",
             "insert into public.organizations (id, name, slug) values (:t, 'IA', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :o, 'owner'), (:t, :a, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :o, 'owner'), (:t, :a, 'admin')",
-            "insert into doctor.knowledge_documents (id, tenant_id, title, source,"
+            "insert into soren.knowledge_documents (id, tenant_id, title, source,"
             " content_type, size_bytes, storage_path, status, embedding_model, chunk_count)"
             " values (:d, :t, 'Runbook', 'upload', 'text/markdown', 10, :p, 'ready',"
             " 'voyage-3', 1)",
-            "insert into doctor.ai_profile_checks (profile, ok, hosts, region) values"
+            "insert into soren.ai_profile_checks (profile, ok, hosts, region) values"
             " ('br_region', true, '{southamerica-east1-aiplatform.googleapis.com}',"
             " 'southamerica-east1')",
         ):
@@ -108,10 +108,8 @@ async def test_owner_passa_para_o_brasil_e_ve_verificacao_e_reindex(
             assert settings["reindex"] == {"model": "text-embedding-005", "total": 1, "current": 0}
     finally:
         async with engine.begin() as connection:
-            await connection.execute(text("delete from doctor.ai_profile_checks"))
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.ai_profile_checks"))
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

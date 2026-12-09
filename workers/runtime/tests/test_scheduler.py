@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from aid_worker.scheduler import JOBS, due
+from soren_worker.scheduler import JOBS, due
 
 
 def test_cron_dos_jobs() -> None:

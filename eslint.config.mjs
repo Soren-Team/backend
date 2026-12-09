@@ -9,7 +9,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/node_modules/**",
       "**/database.types.ts",
-      // Submódulo JayV-Coder/supabase (ADR-0022).
+      // Submódulo Soren-Team/supabase (ADR-0022).
       "vendor/**",
     ],
   },

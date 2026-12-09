@@ -1,8 +1,8 @@
 import time
 
 import pytest
-from aid_security import Rules, Sanitizer
-from aid_security.sanitizer import compile_extra
+from soren_security import Rules, Sanitizer
+from soren_security.sanitizer import compile_extra
 
 sanitizer = Sanitizer()
 

@@ -9,26 +9,26 @@ from urllib.parse import parse_qs, unquote, urlparse
 import httpx
 import jwt
 import pytest
-from aid_connectors.base import ConnectorError, LookupQuery, Secret
-from aid_connectors.salesforce.auth import trusted_instance
-from aid_connectors.salesforce.connector import SalesforceConnector
-from aid_connectors.salesforce.soql import (
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from soren_connectors.base import ConnectorError, LookupQuery, Secret
+from soren_connectors.salesforce.auth import trusted_instance
+from soren_connectors.salesforce.connector import SalesforceConnector
+from soren_connectors.salesforce.soql import (
     APEX_LOG,
     Filter,
     QueryNotAllowedError,
     integration_log,
     select,
 )
-from aid_connectors.testing import ConnectorContractTests
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from soren_connectors.testing import ConnectorContractTests
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = KEY.private_bytes(
     serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
 ).decode()
 SECRET = json.dumps(
-    {"client_id": "3MVG9-conectado", "username": "doctor@acme.test", "private_key": PEM}
+    {"client_id": "3MVG9-conectado", "username": "soren@acme.test", "private_key": PEM}
 )
 CONFIG: dict[str, Any] = {
     "environment": "production",
@@ -179,7 +179,7 @@ def test_jwt_bearer_assinado_para_o_host_de_login_sem_senha() -> None:
         algorithms=["RS256"],
         audience="https://login.salesforce.com",
     )
-    assert (claims["iss"], claims["sub"]) == ("3MVG9-conectado", "doctor@acme.test")
+    assert (claims["iss"], claims["sub"]) == ("3MVG9-conectado", "soren@acme.test")
     assert "password" not in grant
 
 
@@ -344,7 +344,7 @@ def test_filtro_com_operador_ou_valor_fora_da_regra_e_recusado_ao_salvar() -> No
 
 
 def test_loopback_com_usuario_na_url_nao_passa() -> None:
-    from aid_connectors.common import is_loopback
+    from soren_connectors.common import is_loopback
 
     assert is_loopback("http://127.0.0.1:8095/sf")
     assert not is_loopback("http://127.0.0.1:1@evil.com/sf")

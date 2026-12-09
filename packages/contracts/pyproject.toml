@@ -1,7 +1,7 @@
 [project]
-name = "aid-contracts"
+name = "soren-contracts"
 version = "0.1.0"
-description = "Contratos compartilhados do Integration AI Doctor (Contrato de evento v1)"
+description = "Contratos compartilhados do Soren (Contrato de evento v1)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "jsonschema>=4.25",

@@ -1,13 +1,13 @@
 [project]
-name = "aid-agent"
+name = "soren-agent"
 version = "0.1.0"
-description = "Agente local do Integration AI Doctor para SAP on-premises (só conexões de saída)"
+description = "Agente local do Soren para SAP on-premises (só conexões de saída)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-connectors",
-    "aid-contracts",
-    "aid-ingestion",
-    "aid-security",
+    "soren-connectors",
+    "soren-contracts",
+    "soren-ingestion",
+    "soren-security",
     "cryptography>=44",
     "httpx>=0.28",
 ]
@@ -16,13 +16,13 @@ dependencies = [
 # SAP. Quem usa as coletas RFC instala a biblioteca na imagem do cliente (docs/operations/agente.md).
 
 [project.scripts]
-aid-agent = "aid_agent.main:main"
+soren-agent = "soren_agent.main:main"
 
 [tool.uv.sources]
-aid-connectors = { workspace = true }
-aid-contracts = { workspace = true }
-aid-ingestion = { workspace = true }
-aid-security = { workspace = true }
+soren-connectors = { workspace = true }
+soren-contracts = { workspace = true }
+soren-ingestion = { workspace = true }
+soren-security = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

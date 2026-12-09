@@ -9,9 +9,9 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from aid_api.core.auth import Claims, get_claims
-from aid_api.itsm.repo import ItsmRepository, get_itsm_repository
-from aid_api.main import create_app
+from soren_api.core.auth import Claims, get_claims
+from soren_api.itsm.repo import ItsmRepository, get_itsm_repository
+from soren_api.main import create_app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -47,12 +47,12 @@ def atlassian(request: httpx.Request) -> httpx.Response:
 async def test_conecta_configura_e_abre_o_chamado_uma_vez(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from aid_api.core import db
+    from soren_api.core import db
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
-    monkeypatch.setenv("AID_ATLASSIAN_CLIENT_ID", "app-doctor")
-    monkeypatch.setenv("AID_ATLASSIAN_CLIENT_SECRET", "segredo-do-app")
-    monkeypatch.setenv("AID_ATLASSIAN_REDIRECT_URI", "https://app.test/chamados/jira")
+    monkeypatch.setenv("SOREN_ATLASSIAN_CLIENT_ID", "app-soren")
+    monkeypatch.setenv("SOREN_ATLASSIAN_CLIENT_SECRET", "segredo-do-app")
+    monkeypatch.setenv("SOREN_ATLASSIAN_REDIRECT_URI", "https://app.test/chamados/jira")
     tenant, admin, viewer, integration, incident = (str(uuid4()) for _ in range(5))
     async with engine.begin() as connection:
         for sql in (
@@ -61,14 +61,14 @@ async def test_conecta_configura_e_abre_o_chamado_uma_vez(
             " :ea), (:v, '00000000-0000-0000-0000-000000000000', 'authenticated',"
             " 'authenticated', :ev)",
             "insert into public.organizations (id, name, slug) values (:t, 'Jira', :s)",
-            "insert into doctor.tenants (id) values (:t)",
+            "insert into soren.tenants (id) values (:t)",
             "insert into public.organization_members (org_id, user_id, role)"
             " values (:t, :a, 'member'), (:t, :v, 'member')",
-            "insert into doctor.memberships (tenant_id, user_id, role)"
+            "insert into soren.memberships (tenant_id, user_id, role)"
             " values (:t, :a, 'admin'), (:t, :v, 'viewer')",
-            "insert into doctor.integrations (id, tenant_id, name, source_system, target_system,"
+            "insert into soren.integrations (id, tenant_id, name, source_system, target_system,"
             " environment) values (:i, :t, 'Pedidos', 'salesforce', 'sap', 'prd')",
-            "insert into doctor.incidents (id, tenant_id, integration_id, title, category,"
+            "insert into soren.incidents (id, tenant_id, integration_id, title, category,"
             " severity, rule_code, rule_version, first_seen_at, last_seen_at) values (:x, :t, :i,"
             " 'Timeout', 'TIMEOUT', 'critical', 'INT-003', '2026.10.1', now(), now())",
         ):
@@ -157,14 +157,14 @@ async def test_conecta_configura_e_abre_o_chamado_uma_vez(
             # O token do endereço fica no Vault; a outbox não o leva.
             hook_token = await connection.scalar(
                 text(
-                    "select cast(doctor.get_itsm_tokens(id) as jsonb) ->> 'hook_token'"
-                    " from doctor.itsm_connections where tenant_id = cast(:t as uuid)"
+                    "select cast(soren.get_itsm_tokens(id) as jsonb) ->> 'hook_token'"
+                    " from soren.itsm_connections where tenant_id = cast(:t as uuid)"
                 ),
                 {"t": tenant},
             )
             leaked = await connection.scalar(
                 text(
-                    "select count(*) from doctor.outbox_messages where tenant_id = cast(:t as uuid)"
+                    "select count(*) from soren.outbox_messages where tenant_id = cast(:t as uuid)"
                     " and payload::text like '%' || cast(:h as text) || '%'"
                 ),
                 {"t": tenant, "h": hook_token},
@@ -173,7 +173,7 @@ async def test_conecta_configura_e_abre_o_chamado_uma_vez(
             assert leaked == 0
             tickets = await connection.scalar(
                 text(
-                    "select count(*) from doctor.outbox_messages where topic = 'itsm.ticket'"
+                    "select count(*) from soren.outbox_messages where topic = 'itsm.ticket'"
                     " and tenant_id = cast(:t as uuid)"
                 ),
                 {"t": tenant},
@@ -197,7 +197,7 @@ async def test_conecta_configura_e_abre_o_chamado_uma_vez(
                 row[0]
                 for row in await connection.execute(
                     text(
-                        "select payload ->> 'issue_key' from doctor.outbox_messages"
+                        "select payload ->> 'issue_key' from soren.outbox_messages"
                         " where topic = 'itsm.sync' and tenant_id = cast(:t as uuid) order by id"
                     ),
                     {"t": tenant},
@@ -207,9 +207,7 @@ async def test_conecta_configura_e_abre_o_chamado_uma_vez(
         assert syncs == [None, None, "SUST-881"]
     finally:
         async with engine.begin() as connection:
-            await connection.execute(
-                text("delete from doctor.tenants where id = :t"), {"t": tenant}
-            )
+            await connection.execute(text("delete from soren.tenants where id = :t"), {"t": tenant})
             await connection.execute(
                 text("delete from public.organizations where id = :t"), {"t": tenant}
             )

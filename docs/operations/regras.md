@@ -4,7 +4,7 @@ Etapa 3 do motor (ADR-0003): Regras determinísticas, em código Python puro (`p
 
 ## Versões
 
-O pacote tem versão de calendário (hoje `rules@2026.11.2`). Cada versão de cada Regra está em `doctor.rule_definitions`, um catálogo global e só de leitura, semeado pela migração. Regra nova ou alterada ganha versão nova (migração + `RULESET_VERSION`). O match guarda `rule_code` e `rule_version`, e a FK impede apagar uma versão que já gerou match: o match antigo continua rastreável. O teste do worker confere que o catálogo do banco é o do código.
+O pacote tem versão de calendário (hoje `rules@2026.11.2`). Cada versão de cada Regra está em `soren.rule_definitions`, um catálogo global e só de leitura, semeado pela migração. Regra nova ou alterada ganha versão nova (migração + `RULESET_VERSION`). O match guarda `rule_code` e `rule_version`, e a FK impede apagar uma versão que já gerou match: o match antigo continua rastreável. O teste do worker confere que o catálogo do banco é o do código.
 
 ## Catálogo `2026.10.1`
 

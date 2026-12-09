@@ -1,11 +1,11 @@
 [project]
-name = "aid-notifier"
+name = "soren-notifier"
 version = "0.0.0"
 description = "Worker de alertas: avalia as Regras e entrega por push, e-mail, Slack e Teams"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-alerts",
-    "aid-db",
+    "soren-alerts",
+    "soren-db",
     "fastapi>=0.162",
     "httpx>=0.28",
     "pywebpush>=2.0",
@@ -13,8 +13,8 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-aid-alerts = { workspace = true }
-aid-db = { workspace = true }
+soren-alerts = { workspace = true }
+soren-db = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

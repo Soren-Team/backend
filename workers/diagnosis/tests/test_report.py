@@ -11,10 +11,10 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_worker.diagnose import diagnose
-from aid_diagnosis_worker.evaluate import evaluate_execution
-from aid_diagnosis_worker.report import ReportBusyError, generate_report
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_worker.diagnose import diagnose
+from soren_diagnosis_worker.evaluate import evaluate_execution
+from soren_diagnosis_worker.report import ReportBusyError, generate_report
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -51,14 +51,14 @@ async def one(engine: AsyncEngine, sql: str, **params: Any) -> Any:
 
 async def incident_with(engine: AsyncEngine, ids: dict[str, str], executions: int) -> str:
     """Execuções fechadas com um 504 cada: as Regras agrupam todas num Incidente (INT-003)."""
-    await run(engine, "select doctor.ensure_event_partition(:d)", d=AT.date())
+    await run(engine, "select soren.ensure_event_partition(:d)", d=AT.date())
     found = None
     for n in range(executions):
         execution = str(uuid4())
         at = AT + timedelta(seconds=n)
         await run(
             engine,
-            "insert into doctor.executions (id, tenant_id, integration_id, status,"
+            "insert into soren.executions (id, tenant_id, integration_id, status,"
             " first_event_at, last_event_at, event_count, closed_at)"
             " values (:x, :t, :i, 'failed', :at, :at, 1, now())",
             at=at,
@@ -68,7 +68,7 @@ async def incident_with(engine: AsyncEngine, ids: dict[str, str], executions: in
         )
         await run(
             engine,
-            "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+            "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
             " source, operation, severity, dedup_key, error, execution_ref, correlated_by,"
             " business_reference) values (:id, :t, :i, :at, '1.0', '{}', 'BAPI', 'ERROR', :d,"
             " cast(:e as jsonb), :x, 'execution_id', :ref)",
@@ -90,7 +90,7 @@ async def diagnosed(engine: AsyncEngine, ids: dict[str, str], incident: str) -> 
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 1, 'rules_only', 'rules_only', :k)",
         d=diagnosis,
         t=ids["tenant"],
@@ -109,9 +109,9 @@ async def requested(engine: AsyncEngine, ids: dict[str, str], incident: str, **o
     report = str(uuid4())
     await run(
         engine,
-        "insert into doctor.reports (id, tenant_id, incident_id, diagnosis_id, format,"
+        "insert into soren.reports (id, tenant_id, incident_id, diagnosis_id, format,"
         " include_timeline, include_event_excerpts, processing_key)"
-        " select :r, :t, :i, (select id from doctor.diagnoses where incident_id = :i"
+        " select :r, :t, :i, (select id from soren.diagnoses where incident_id = :i"
         " order by version desc limit 1), :f, :tl, :ex, :k",
         r=report,
         t=ids["tenant"],
@@ -136,12 +136,12 @@ async def test_relatorio_vai_para_o_storage_com_o_hash_e_sem_referencia_em_claro
     assert await generate_report(engine, {"report_id": report}, storage) == "ready"
     row = await one(
         engine,
-        "select status, storage_path, size_bytes, content_sha256 from doctor.reports where id = :r",
+        "select status, storage_path, size_bytes, content_sha256 from soren.reports where id = :r",
         r=report,
     )
     assert row["status"] == "ready"
     assert row["storage_path"] == f"{tenant['tenant']}/{report}.md"
-    content, content_type = storage.files[("doctor-reports", row["storage_path"])]
+    content, content_type = storage.files[("soren-reports", row["storage_path"])]
     assert content_type == "text/markdown"
     assert row["size_bytes"] == len(content)
     body = content.decode()
@@ -153,7 +153,7 @@ async def test_relatorio_vai_para_o_storage_com_o_hash_e_sem_referencia_em_claro
     assert "hmac:" not in body
     audit = await one(
         engine,
-        "select count(*) as n from doctor.audit_logs where tenant_id = :t"
+        "select count(*) as n from soren.audit_logs where tenant_id = :t"
         " and action = 'report.generated' and resource_id = :r",
         t=tenant["tenant"],
         r=report,
@@ -175,7 +175,7 @@ async def test_pdf_de_incidente_com_100_execucoes_em_menos_de_10_s(
     started = time.perf_counter()
     assert await generate_report(engine, {"report_id": report}, storage) == "ready"
     assert time.perf_counter() - started < 10
-    content, content_type = storage.files[("doctor-reports", f"{tenant['tenant']}/{report}.pdf")]
+    content, content_type = storage.files[("soren-reports", f"{tenant['tenant']}/{report}.pdf")]
     assert content.startswith(b"%PDF")
     assert content_type == "application/pdf"
 
@@ -190,10 +190,10 @@ async def test_storage_fora_do_ar_volta_para_a_fila_e_desiste_na_terceira(
     for _ in range(2):
         with pytest.raises(ConnectionError):
             await generate_report(engine, {"report_id": report}, storage)
-        row = await one(engine, "select status from doctor.reports where id = :r", r=report)
+        row = await one(engine, "select status from soren.reports where id = :r", r=report)
         assert row["status"] == "queued"
     assert await generate_report(engine, {"report_id": report}, storage) == "failed"
-    row = await one(engine, "select status, error from doctor.reports where id = :r", r=report)
+    row = await one(engine, "select status, error from soren.reports where id = :r", r=report)
     assert (row["status"], row["error"]) == ("failed", "Não foi possível gerar o relatório.")
 
 
@@ -203,7 +203,7 @@ async def test_entrega_repetida_durante_a_geracao_volta_para_a_fila(
 ) -> None:
     incident = await incident_with(engine, tenant, 1)
     report = await requested(engine, tenant, incident)
-    await run(engine, "update doctor.reports set status = 'running' where id = :r", r=report)
+    await run(engine, "update soren.reports set status = 'running' where id = :r", r=report)
     with pytest.raises(ReportBusyError):
         await generate_report(engine, {"report_id": report}, MemoryStorage())
     # Posse vencida (o worker caiu no meio): a próxima entrega retoma.
@@ -212,7 +212,7 @@ async def test_entrega_repetida_durante_a_geracao_volta_para_a_fila(
         await connection.execute(text("set local session_replication_role = replica"))
         await connection.execute(
             text(
-                "update doctor.reports set updated_at = now() - interval '3 minutes' where id = :r"
+                "update soren.reports set updated_at = now() - interval '3 minutes' where id = :r"
             ),
             {"r": report},
         )

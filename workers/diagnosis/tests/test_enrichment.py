@@ -12,11 +12,11 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from aid_connector_worker.enrich import run_enrichment
-from aid_connectors.odata.connector import ODataConnector
-from aid_diagnosis_engine.llm.fake import FakeProvider
-from aid_diagnosis_worker.diagnose import diagnose, expire_enrichment
-from aid_diagnosis_worker.evaluate import evaluate_execution
+from soren_connector_worker.enrich import run_enrichment
+from soren_connectors.odata.connector import ODataConnector
+from soren_diagnosis_engine.llm.fake import FakeProvider
+from soren_diagnosis_worker.diagnose import diagnose, expire_enrichment
+from soren_diagnosis_worker.evaluate import evaluate_execution
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -76,18 +76,18 @@ async def scenario(engine: AsyncEngine, ids: dict[str, str]) -> dict[str, str]:
     connector, mapping, execution, event = (str(uuid4()) for _ in range(4))
     await run(
         engine,
-        "insert into doctor.connectors (id, tenant_id, integration_id, provider, name, config,"
+        "insert into soren.connectors (id, tenant_id, integration_id, provider, name, config,"
         " secret_id) values (cast(:c as uuid), :t, :i, 'odata', 'S/4 OData', cast(:cfg as jsonb),"
-        " vault.create_secret(:s, 'doctor/connector/' || cast(:c as text)))",
+        " vault.create_secret(:s, 'soren/connector/' || cast(:c as text)))",
         c=connector,
         t=ids["tenant"],
         i=ids["integration"],
         cfg=json.dumps({"service_url": SERVICE, "version": "v2", "auth": "basic"}),
-        s=json.dumps({"username": "AID_READER", "password": "segredo-de-teste"}),
+        s=json.dumps({"username": "SOREN_READER", "password": "segredo-de-teste"}),
     )
     await run(
         engine,
-        "insert into doctor.correlation_mappings (id, tenant_id, integration_id, name, keys,"
+        "insert into soren.correlation_mappings (id, tenant_id, integration_id, name, keys,"
         " lookup) values (:m, :t, :i, 'Pedido', cast(:k as jsonb), cast(:l as jsonb))",
         m=mapping,
         t=ids["tenant"],
@@ -106,7 +106,7 @@ async def scenario(engine: AsyncEngine, ids: dict[str, str]) -> dict[str, str]:
     )
     await run(
         engine,
-        "insert into doctor.executions (id, tenant_id, integration_id, status, first_event_at,"
+        "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
         " last_event_at, event_count, closed_at) values (:x, :t, :i, 'failed', :at, :at, 1, now())",
         x=execution,
         t=ids["tenant"],
@@ -115,7 +115,7 @@ async def scenario(engine: AsyncEngine, ids: dict[str, str]) -> dict[str, str]:
     )
     await run(
         engine,
-        "insert into doctor.events (id, tenant_id, integration_id, timestamp, schema_version,"
+        "insert into soren.events (id, tenant_id, integration_id, timestamp, schema_version,"
         " source, operation, severity, dedup_key, error, attributes, execution_ref, correlated_by,"
         ' cross_keys) values (:id, :t, :i, :at, \'1.0\', \'{"provider": "sap", "service": "PI"}\','
         " 'BAPI_SALESORDER_CREATE', 'ERROR', :d, cast(:e as jsonb), cast(:a as jsonb), :x,"
@@ -135,7 +135,7 @@ async def scenario(engine: AsyncEngine, ids: dict[str, str]) -> dict[str, str]:
     diagnosis = str(uuid4())
     await run(
         engine,
-        "insert into doctor.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
         " processing_key) values (:d, :t, :i, 1, 'rules_only', 'rules_only', :k)",
         d=diagnosis,
         t=ids["tenant"],
@@ -147,7 +147,7 @@ async def scenario(engine: AsyncEngine, ids: dict[str, str]) -> dict[str, str]:
 
 async def cleanup(engine: AsyncEngine, ids: dict[str, str]) -> None:
     for table in ("enrichments", "diagnoses", "connectors", "correlation_mappings"):
-        await run(engine, f"delete from doctor.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
+        await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
 
 
 @pytest.mark.asyncio
@@ -165,13 +165,13 @@ async def test_pedido_ja_criado_no_sap_apesar_do_504_nao_reenviar(
         )
         [state] = await rows(
             engine,
-            "select status, stage, attempts from doctor.diagnoses where id = cast(:d as uuid)",
+            "select status, stage, attempts from soren.diagnoses where id = cast(:d as uuid)",
             d=diagnosis,
         )
         assert dict(state) == {"status": "queued", "stage": "correlation", "attempts": 0}
         requested = await rows(
             engine,
-            "select payload ->> 'diagnosis_id' as d from doctor.outbox_messages"
+            "select payload ->> 'diagnosis_id' as d from soren.outbox_messages"
             " where topic = 'enrichment.requested' and tenant_id = cast(:t as uuid)",
             t=tenant["tenant"],
         )
@@ -188,7 +188,7 @@ async def test_pedido_ja_criado_no_sap_apesar_do_504_nao_reenviar(
         )
         recommendations = await rows(
             engine,
-            "select text, kind from doctor.diagnosis_recommendations"
+            "select text, kind from soren.diagnosis_recommendations"
             " where diagnosis_id = cast(:d as uuid) order by rank",
             d=diagnosis,
         )
@@ -197,8 +197,8 @@ async def test_pedido_ja_criado_no_sap_apesar_do_504_nao_reenviar(
         )
         evidence = await rows(
             engine,
-            "select e.kind, e.label, n.outcome, n.record_status from doctor.diagnosis_evidence e"
-            " join doctor.enrichments n on n.tenant_id = e.tenant_id and n.id = e.enrichment_id"
+            "select e.kind, e.label, n.outcome, n.record_status from soren.diagnosis_evidence e"
+            " join soren.enrichments n on n.tenant_id = e.tenant_id and n.id = e.enrichment_id"
             " where e.diagnosis_id = cast(:d as uuid)",
             d=diagnosis,
         )
@@ -234,7 +234,7 @@ async def test_consulta_sem_resposta_expira_e_o_diagnostico_segue_com_a_nota(
         )
         await run(
             engine,
-            "update doctor.enrichments set created_at = now() - interval '6 minutes'"
+            "update soren.enrichments set created_at = now() - interval '6 minutes'"
             " where diagnosis_id = cast(:d as uuid)",
             d=diagnosis,
         )
@@ -245,7 +245,7 @@ async def test_consulta_sem_resposta_expira_e_o_diagnostico_segue_com_a_nota(
         )
         [notes] = await rows(
             engine,
-            "select verification_notes from doctor.diagnoses where id = cast(:d as uuid)",
+            "select verification_notes from soren.diagnoses where id = cast(:d as uuid)",
             d=diagnosis,
         )
         assert any("Consulta ao SAP indisponível" in n for n in notes["verification_notes"])
@@ -272,14 +272,14 @@ async def test_diagnostico_parado_na_fila_com_consultas_respondidas_e_retomado(
         await run_enrichment(engine, {"diagnosis_id": diagnosis}, registry(FakeS4(set())))
         await run(
             engine,
-            "delete from doctor.outbox_messages where topic = 'diagnosis.requested'"
+            "delete from soren.outbox_messages where topic = 'diagnosis.requested'"
             " and payload ->> 'diagnosis_id' = :d",
             d=diagnosis,
         )
         assert await expire_enrichment(engine, idle=timedelta(0)) == 1
         requested = await rows(
             engine,
-            "select 1 from doctor.outbox_messages where topic = 'diagnosis.requested'"
+            "select 1 from soren.outbox_messages where topic = 'diagnosis.requested'"
             " and payload ->> 'diagnosis_id' = :d",
             d=diagnosis,
         )

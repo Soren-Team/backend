@@ -1,18 +1,18 @@
 [project]
-name = "aid-connector-worker"
+name = "soren-connector-worker"
 version = "0.0.0"
 description = "Worker de Conectores: Sincronizações, política de falhas e agendamento"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-connectors",
-    "aid-db",
+    "soren-connectors",
+    "soren-db",
     "fastapi>=0.162",
     "sqlalchemy[asyncio]>=2.0",
 ]
 
 [tool.uv.sources]
-aid-connectors = { workspace = true }
-aid-db = { workspace = true }
+soren-connectors = { workspace = true }
+soren-db = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

@@ -1,16 +1,16 @@
 [project]
-name = "aid-db"
+name = "soren-db"
 version = "0.1.0"
 description = "Engine assíncrono do Postgres para o Supavisor em modo transação"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "aid-observability",
+    "soren-observability",
     "asyncpg>=0.30",
     "sqlalchemy[asyncio]>=2.0",
 ]
 
 [tool.uv.sources]
-aid-observability = { workspace = true }
+soren-observability = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10"]

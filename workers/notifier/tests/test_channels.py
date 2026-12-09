@@ -10,11 +10,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
-from aid_alerts import Message
-from aid_notifier import channels
-from aid_notifier.channels import PushTarget, send_push
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from soren_alerts import Message
+from soren_notifier import channels
+from soren_notifier.channels import PushTarget, send_push
 
 received: dict[str, Any] = {}
 
@@ -58,7 +58,7 @@ def test_push_com_chave_pem_criptografa_e_assina(
 
     vapid = Vapid02()
     vapid.generate_keys()
-    monkeypatch.setenv("AID_VAPID_PRIVATE_KEY", vapid.private_pem().decode())
+    monkeypatch.setenv("SOREN_VAPID_PRIVATE_KEY", vapid.private_pem().decode())
     # O serviço local não está na allowlist dos navegadores: só aqui ela é afrouxada.
     monkeypatch.setattr(channels, "push_endpoint_allowed", lambda _: True)
     message = Message("Incidente crítico #1", "Timeout · Pedidos · prd", "https://app/incidentes/x")
@@ -80,7 +80,7 @@ def test_endpoint_fora_dos_navegadores_nem_e_chamado(service: str) -> None:
 
 
 def test_texto_do_slack_escapa_o_que_vem_do_cliente() -> None:
-    from aid_notifier.channels import slack_escape
+    from soren_notifier.channels import slack_escape
 
     assert slack_escape("Pedidos <!channel> & <https://evil.test|Clique>") == (
         "Pedidos &lt;!channel&gt; &amp; &lt;https://evil.test|Clique&gt;"

@@ -9,7 +9,7 @@ Peça ao administrador do Salesforce:
 1. Uma **Connected App** com OAuth, os escopos `api` e `refresh_token`, e **Use digital signatures** com um certificado. Guarde a chave privada dele.
 2. Um **usuário de integração** com leitura nos objetos de log, pré-autorizado na Connected App (Manage → Edit Policies → *Admin approved users are pre-authorized*).
 
-## No Doctor
+## No Soren
 
 **Conectores → Adicionar → Salesforce** (Owner ou Admin). O assistente tem quatro passos:
 
@@ -18,7 +18,7 @@ Peça ao administrador do Salesforce:
 3. **Fontes:** as disponíveis já vêm marcadas. Para o objeto de log, informe o **Campo da mensagem** e o **Campo da severidade**. Escolha também o **Intervalo**.
 4. **Ativar:** escolha a **Integração vinculada** e **Ativar conector**.
 
-A credencial vai para o cofre (Vault) e não volta para a tela. O Doctor só consulta os objetos e campos escolhidos, sempre com limite de registros. Não existe consulta livre.
+A credencial vai para o cofre (Vault) e não volta para a tela. O Soren só consulta os objetos e campos escolhidos, sempre com limite de registros. Não existe consulta livre.
 
 ## Limite de API
 
