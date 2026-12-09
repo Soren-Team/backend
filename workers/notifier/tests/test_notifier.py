@@ -247,7 +247,7 @@ async def test_37_execucoes_no_mesmo_incidente_critico_geram_1_push(
     payloads = [{"source": "incident.opened", "incident_id": found}] + [
         {"source": "incident.updated", "incident_id": found} for _ in range(36)
     ]
-    # Entregas concorrentes, como no Pub/Sub, e de madrugada: o crítico fura o silêncio.
+    # Entregas concorrentes, como no broker, e de madrugada: o crítico fura o silêncio.
     results = await asyncio.gather(
         *(evaluate(engine, payload, fake.senders(), NIGHT) for payload in payloads)
     )
@@ -533,7 +533,7 @@ async def test_incidente_aberto_chega_assinado_e_sem_eventos_brutos(
     assert "events" not in json.dumps(body)
     [done] = await deliveries(engine, org)
     assert (done["status"], done["response_status"]) == ("succeeded", 200)
-    # Entregue não se entrega de novo (mensagem repetida do Pub/Sub).
+    # Entregue não se entrega de novo (mensagem repetida do broker).
     assert await deliver(engine, pending["id"], Fake().senders(), receiver.transport()) == "skipped"
 
 
@@ -1031,7 +1031,7 @@ async def creating_ticket(engine: AsyncEngine, org: dict[str, str]) -> str:
 async def test_entrega_repetida_nao_duplica_a_issue(
     engine: AsyncEngine, org: dict[str, str]
 ) -> None:
-    """Pub/Sub entrega duas vezes: a segunda, enquanto a primeira está no ar, não cria; e uma
+    """o broker entrega duas vezes: a segunda, enquanto a primeira está no ar, não cria; e uma
     nova tentativa depois de a issue existir adota a issue achada pelo rótulo do chamado."""
     ticket = await creating_ticket(engine, org)
     jira = FakeJira()

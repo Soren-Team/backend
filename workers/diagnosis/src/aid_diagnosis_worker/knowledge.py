@@ -1,7 +1,7 @@
 """Indexação da Base de conhecimento (`knowledge.index`) e reindexação quando o provedor de IA
 da Organização muda (o modelo de embedding junto). Fragmentos de modelos diferentes nunca se
 misturam: o documento é refeito inteiro com o modelo atual. Só falha passageira (rede, 429, 5xx)
-volta para o Pub/Sub; o resto marca o documento como `failed`, com o motivo, para a tela."""
+volta para o broker; o resto marca o documento como `failed`, com o motivo, para a tela."""
 
 import json
 from collections.abc import Callable, Mapping
@@ -123,7 +123,7 @@ async def index(
 async def reindex_stale(engine: AsyncEngine, provider_for: ProviderFor) -> int:
     """Põe na fila (pela outbox) os documentos prontos cujo modelo não é o do provedor atual da
     Organização e os que ficaram em `indexing` sem resposta. O pronto continua `ready`: a busca
-    por texto segue achando os Fragmentos antigos até os novos chegarem. O Cloud Scheduler chama
+    por texto segue achando os Fragmentos antigos até os novos chegarem. O agendador chama
     a cada hora."""
     # O mapa provedor → modelo é o mesmo da tela de privacidade (registro dos provedores).
     models = EMBEDDING_MODELS

@@ -16,7 +16,7 @@ def annotate_span(tenant_id: str | None) -> None:
 
 
 def configure(app: FastAPI) -> None:
-    """Logs JSON sempre; traces no Cloud Trace só com OTEL_ENABLED=true (exige credenciais)."""
+    """Logs JSON sempre; traces via OTel só com OTEL_ENABLED=true (exige credenciais)."""
     logs.configure_logging()
     if tracing.configure("api"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls=EXCLUDED_URLS)

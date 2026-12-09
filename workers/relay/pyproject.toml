@@ -1,7 +1,7 @@
 [project]
 name = "aid-relay"
 version = "0.0.0"
-description = "Relay da outbox: publica no Pub/Sub as mensagens gravadas na transação do dado"
+description = "Relay da outbox: publica no RabbitMQ as mensagens gravadas na transação do dado"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aid-observability",

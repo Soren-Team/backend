@@ -1,4 +1,4 @@
-"""Fechamento: o Cloud Scheduler chama POST /close a cada minuto. Execução sem mudança há 5 min
+"""Fechamento: o agendador chama POST /close a cada minuto. Execução sem mudança há 5 min
 fecha com o status final de `aid_correlation.final_status` e pede a avaliação das Regras
 (`rules.evaluate`, ticket #18). Execução fundida em outra já nasce fechada e não entra."""
 

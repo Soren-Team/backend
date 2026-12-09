@@ -1,5 +1,5 @@
-"""Consumo do RabbitMQ pelos workers (Railway, ADR-0024) contra um broker real: o mesmo handler do
-push do Pub/Sub, a confirmação só no sucesso, novas tentativas com espera e a DLQ depois da
+"""Consumo do RabbitMQ pelos workers (Railway, ADR-0024) contra um broker real: a mensagem
+entregue ao handler, a confirmação só no sucesso, novas tentativas com espera e a DLQ depois da
 quinta. Roda com AMQP_TEST_URL (job de integração do CI)."""
 
 import asyncio
@@ -14,7 +14,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from aid_relay.rabbit import MAX_ATTEMPTS, RabbitPublisher, Topology
-from aid_worker.main import PubSubMessage
+from aid_worker.main import Message
 from aid_worker.rabbit import Consumer
 
 URL = os.environ.get("AMQP_TEST_URL")
@@ -53,7 +53,7 @@ async def until(check: Callable[[], bool], seconds: float = 15.0) -> None:
     raise AssertionError("tempo esgotado")
 
 
-async def run(topology: Topology, handler: Callable[[PubSubMessage], Awaitable[None]]) -> Consumer:
+async def run(topology: Topology, handler: Callable[[Message], Awaitable[None]]) -> Consumer:
     assert URL is not None
     consumer = Consumer(URL, "diagnosis", {TOPIC: handler}, topology, prefetch=4)
     await consumer.start()
@@ -61,9 +61,9 @@ async def run(topology: Topology, handler: Callable[[PubSubMessage], Awaitable[N
 
 
 async def test_entrega_ao_handler_e_confirma(topology: Topology) -> None:
-    received: list[PubSubMessage] = []
+    received: list[Message] = []
 
-    async def handler(message: PubSubMessage) -> None:
+    async def handler(message: Message) -> None:
         received.append(message)
 
     consumer = await run(topology, handler)
@@ -83,9 +83,9 @@ async def test_entrega_ao_handler_e_confirma(topology: Topology) -> None:
 
 
 async def test_falha_volta_depois_da_espera(topology: Topology) -> None:
-    calls: list[PubSubMessage] = []
+    calls: list[Message] = []
 
-    async def handler(message: PubSubMessage) -> None:
+    async def handler(message: Message) -> None:
         calls.append(message)
         if len(calls) == 1:
             raise RuntimeError("falha passageira")
@@ -96,14 +96,14 @@ async def test_falha_volta_depois_da_espera(topology: Topology) -> None:
     await consumer.close()
     assert [call.message_id for call in calls] == ["1", "1"]
     # Os cabeçalhos do broker (x-death, x-first-death-*) não chegam ao handler: os atributos são
-    # os mesmos do Pub/Sub.
+    # os da outbox.
     assert calls[1].attributes == {"outbox_id": "1", "tenant_id": "t"}
 
 
 async def test_depois_da_quinta_falha_vai_para_a_dlq(topology: Topology) -> None:
     calls: list[str] = []
 
-    async def handler(message: PubSubMessage) -> None:
+    async def handler(message: Message) -> None:
         calls.append(message.message_id)
         raise RuntimeError("sempre falha")
 
@@ -128,7 +128,7 @@ async def test_depois_da_quinta_falha_vai_para_a_dlq(topology: Topology) -> None
 async def test_volta_a_consumir_depois_que_a_conexao_cai(topology: Topology) -> None:
     received: list[str] = []
 
-    async def handler(message: PubSubMessage) -> None:
+    async def handler(message: Message) -> None:
         received.append(message.message_id)
 
     consumer = await run(topology, handler)
@@ -148,7 +148,7 @@ async def test_limita_as_mensagens_ao_mesmo_tempo_no_worker_inteiro(topology: To
     peak = 0
     done = 0
 
-    async def handler(_: PubSubMessage) -> None:
+    async def handler(_: Message) -> None:
         nonlocal running, peak, done
         running += 1
         peak = max(peak, running)
@@ -172,7 +172,7 @@ async def test_healthz_acompanha_o_consumo(topology: Topology) -> None:
     from aid_worker.main import create_app
     from fastapi.testclient import TestClient
 
-    async def handler(_: PubSubMessage) -> None:
+    async def handler(_: Message) -> None:
         return None
 
     app = create_app("diagnosis", {TOPIC: handler}, URL, topology)

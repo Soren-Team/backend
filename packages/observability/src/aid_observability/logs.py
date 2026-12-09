@@ -1,4 +1,4 @@
-"""Logs JSON para o Cloud Logging, ligados ao trace e sem PII.
+"""Logs JSON na saída padrão (o Railway coleta), ligados ao trace e sem PII.
 
 Só entram os campos desta lista (`FIELDS`), postos no contexto por quem atende a requisição ou a
 mensagem; o resto (payload, e-mail, Referência) nunca vai para o log. Do traceback sai a lista de
@@ -72,7 +72,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: str | None = None) -> None:
-    """Um handler JSON na saída padrão (o Cloud Run manda para o Cloud Logging). Idempotente, e
+    """Um handler JSON na saída padrão (o Railway coleta da saída padrão). Idempotente, e
     não tira os outros handlers (o `caplog` dos testes, por exemplo)."""
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())

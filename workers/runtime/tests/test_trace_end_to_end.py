@@ -1,5 +1,5 @@
 """Critério de aceite do ticket #34: um Evento injetado é rastreável da API até a gravação em
-`doctor.events` num único trace (API → outbox → relay → Pub/Sub → worker de ingestão)."""
+`doctor.events` num único trace (API → outbox → relay → RabbitMQ → worker de ingestão)."""
 
 import base64
 import hashlib
@@ -16,7 +16,6 @@ import pytest
 import pytest_asyncio
 from aid_connectors.base import stable_uuid7
 from aid_observability.tracing import traceparent, tracer
-from aid_relay.publisher import PubSubPublisher
 from aid_relay.relay import Stats, publish_batch
 from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -34,9 +33,8 @@ pytestmark = pytest.mark.skipif(URL is None, reason="sem INTEGRATION_DB_URL")
 EXPORTER = InMemorySpanExporter()
 
 
-class Capture(PubSubPublisher):
+class Capture:
     def __init__(self) -> None:
-        super().__init__("aid-test")
         self.sent: list[tuple[str, bytes, dict[str, str]]] = []
 
     async def publish(self, client: Any, topic: str, messages: Any) -> None:
@@ -106,7 +104,6 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
     from aid_api.core import db
     from aid_api.main import create_app as api_app
     from aid_ingestion import handlers as ingestion_handlers
-    from aid_worker.main import create_app as worker_app
     from aid_worker.main import handlers_for
 
     monkeypatch.setattr(db, "get_engine", lambda: engine)
@@ -160,24 +157,19 @@ async def test_evento_injetado_na_api_chega_a_events_no_mesmo_trace(
     topic, data, attributes = publisher.sent[0]
     assert attributes["traceparent"] == rows[0].traceparent
 
-    # 4. O worker de ingestão recebe o push e grava em doctor.events no mesmo trace.
+    # 4. O worker de ingestão recebe a mensagem e grava em doctor.events no mesmo trace.
     EXPORTER.clear()
-    envelope = {
-        "message": {
-            "data": base64.b64encode(data).decode(),
-            "messageId": "m-trace",
-            "attributes": attributes,
-        },
-        "subscription": f"projects/aid/subscriptions/{topic}.push",
-    }
-    worker = worker_app("ingestion", handlers_for("ingestion"))
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=worker), base_url="http://worker.test"
-    ) as client:
-        pushed = await client.post("/pubsub", json=envelope)
-    assert pushed.status_code == 204, pushed.text
+    from aid_worker.main import Message, process
+
+    message = Message(
+        messageId="m-trace",
+        data=base64.b64encode(data).decode(),
+        attributes=attributes,
+    )
+    handled = await process("ingestion", topic, message, handlers_for("ingestion")["ingestion.raw"])
+    assert handled is True
     spans = {span.name: span for span in EXPORTER.get_finished_spans()}
-    assert f"{spans['pubsub ingestion.raw'].context.trace_id:032x}" == trace_id
+    assert f"{spans['consume ingestion.raw'].context.trace_id:032x}" == trace_id
     assert f"{spans['doctor.events insert'].context.trace_id:032x}" == trace_id
     async with engine.begin() as connection:
         stored = await connection.scalar(

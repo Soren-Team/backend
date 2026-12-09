@@ -453,7 +453,7 @@ async def test_importa_login_do_auth_uma_vez(engine: AsyncEngine, tenant: dict[s
 async def test_mapa_une_salesforce_gcp_e_sap_chegando_em_lotes_separados(
     engine: AsyncEngine, tenant: dict[str, str]
 ) -> None:
-    """Critério do #40: pedido criado no Salesforce, processado no Cloud Run e com timeout no SAP
+    """Critério do #40: pedido criado no Salesforce, processado no worker e com timeout no SAP
     vira uma Execução só, mesmo com um id forte diferente em cada sistema."""
     mapping = str(uuid4())
     await run(

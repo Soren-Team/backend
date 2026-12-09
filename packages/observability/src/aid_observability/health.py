@@ -1,5 +1,5 @@
 """Limites da saúde da plataforma (ticket #34), numa fonte só: `limits.json`, lido aqui pelo
-`/admin/health` e pelo Terraform, que gera um alerta do Cloud Monitoring por medida."""
+`/admin/health` (os alertas por medida ficam na observabilidade da plataforma, ADR-0027)."""
 
 import json
 from collections.abc import Mapping

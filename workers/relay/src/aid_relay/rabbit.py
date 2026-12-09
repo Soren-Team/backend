@@ -1,5 +1,5 @@
-"""O RabbitMQ no lugar do Pub/Sub fora do GCP (Railway, ADR-0024). No GCP continua o Pub/Sub do
-Terraform; aqui a topologia reproduz o que as assinaturas de lá garantem:
+"""A mensageria do Soren no Railway (ADR-0024): um RabbitMQ com volume na rede privada. A
+topologia reproduz a entrega pelo menos uma vez e a DLQ que a plataforma precisa:
 
 - uma fila por tópico (`aid.<tópico>`), ligada à exchange `aid` pela routing key do tópico;
 - cada mensagem tem até 5 tentativas (`max_delivery_attempts`): a falha volta à fila depois de
@@ -26,14 +26,14 @@ from aio_pika.abc import (
 )
 from aiormq.exceptions import AMQPError
 
-from aid_relay.emulator import TOPICS
 from aid_relay.publisher import Message, PublishError
+from aid_relay.topics import TOPICS
 
 MAX_ATTEMPTS = 5
-# Esperas entre as tentativas, como o backoff do Pub/Sub (de 10 s em diante).
+# Esperas entre as tentativas, crescendo de 10 s em diante.
 RETRY_DELAYS = (10, 30, 90, 270)
 DEAD_TTL_MS = 7 * 24 * 3600 * 1000
-# Como a retenção do Pub/Sub: mensagem que ninguém consome em 7 dias vai para a DLQ, onde aparece.
+# Mensagem que ninguém consome em 7 dias vai para a DLQ, onde aparece.
 QUEUE_TTL_MS = 7 * 24 * 3600 * 1000
 ATTEMPT_HEADER = "x-aid-attempt"
 
@@ -134,8 +134,8 @@ def amqp_message(data: bytes, attributes: dict[str, str]) -> aio_pika.Message:
 
 
 class RabbitPublisher:
-    """Mesma interface do `PubSubPublisher` (o `client` HTTP não é usado). Cada mensagem sai com
-    `mandatory` e confirmação do broker: sem fila para o tópico, ela volta e conta tentativa."""
+    """Publica na exchange `aid` (o `client` HTTP não é usado). Cada mensagem sai com `mandatory` e
+    confirmação do broker: sem fila para o tópico, ela volta e conta tentativa."""
 
     def __init__(self, url: str, topology: Topology) -> None:
         self.url = url

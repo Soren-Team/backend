@@ -11479,7 +11479,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ExecutionSearch",
-        "description": "Busca no corpo, não na URL: o termo pode ser um número de pedido, e URL vai para os logs\ndo Cloud Run e do proxy. A Referência de negócio vira HMAC no servidor antes de consultar."
+        "description": "Busca no corpo, não na URL: o termo pode ser um número de pedido, e URL vai para os logs\nda API e do proxy. A Referência de negócio vira HMAC no servidor antes de consultar."
       },
       "ExecutionSummary": {
         "properties": {

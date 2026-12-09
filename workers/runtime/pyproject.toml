@@ -1,7 +1,7 @@
 [project]
 name = "aid-worker"
 version = "0.0.0"
-description = "Runtime dos workers acionados por push do Pub/Sub"
+description = "Runtime dos workers acionados pelas filas do RabbitMQ"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aid-observability",

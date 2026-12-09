@@ -1,5 +1,5 @@
 """Consumo das filas do RabbitMQ (Railway, ADR-0024): cada worker consome as filas dos seus
-tópicos e entrega ao mesmo handler do push do Pub/Sub.
+tópicos e entrega ao handler do runtime.
 
 Sucesso confirma a mensagem. Falha publica a mensagem na fila de espera da tentativa (ou, depois
 da quinta, na DLQ do tópico) e só então confirma a original: a entrega continua pelo menos uma
@@ -15,7 +15,7 @@ import aio_pika
 from aid_relay.rabbit import ATTEMPT_HEADER, MAX_ATTEMPTS, Topology, amqp_message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractRobustConnection
 
-from aid_worker.main import Handler, PubSubMessage, process
+from aid_worker.main import Handler, Message, process
 
 logger = logging.getLogger(__name__)
 # Mensagens em processamento ao mesmo tempo no worker inteiro, somadas todas as filas (no Cloud
@@ -26,7 +26,7 @@ REQUEUE_SECONDS = 10.0
 
 
 def attributes_of(message: AbstractIncomingMessage) -> dict[str, str]:
-    """Os atributos da outbox, como no Pub/Sub. Ficam de fora os cabeçalhos do broker (`x-death`,
+    """Os atributos da outbox. Ficam de fora os cabeçalhos do broker (`x-death`,
     `x-first-death-*`…), o da tentativa e o que não for texto."""
     attributes: dict[str, str] = {}
     for key, value in (message.headers or {}).items():
@@ -90,7 +90,7 @@ class Consumer:
     ) -> Callable[[AbstractIncomingMessage], Awaitable[None]]:
         async def receive(message: AbstractIncomingMessage) -> None:
             async with self.slots:
-                envelope = PubSubMessage(
+                envelope = Message(
                     messageId=message.message_id or "",
                     data=base64.b64encode(message.body).decode(),
                     attributes=attributes_of(message),

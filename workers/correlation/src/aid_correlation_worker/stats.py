@@ -1,4 +1,4 @@
-"""Agregado do Dashboard (ticket #21): o Cloud Scheduler chama POST /stats a cada 10 min (o
+"""Agregado do Dashboard (ticket #21): o agendador chama POST /stats a cada 10 min (o
 pg_cron do projeto é do jayv-coder). Cada rodada drena a fila de horas que triggers do banco
 anotaram (`execution_stats_dirty`) e as recalcula; uma rodada que falhar deixa a fila para a
 seguinte, sem perder nada."""

@@ -1,13 +1,12 @@
 """Drena a outbox: publica as mensagens pendentes e marca `published_at`.
 
 `FOR UPDATE SKIP LOCKED` deixa dois relays rodarem juntos sem publicar a mesma linha. Cada lote
-sai numa chamada por tópico, com um cliente HTTP só, e a rodada para antes do prazo do Cloud Run.
-No Railway, o broker é o RabbitMQ (ADR-0024), com a mesma interface. A entrega é pelo menos uma
-vez: se o commit falhar depois do publish, a mensagem sai de novo, e os consumidores são
-idempotentes.
+sai numa chamada por tópico, com um cliente HTTP só, e a rodada para antes do prazo do serviço.
+O broker é o RabbitMQ (ADR-0024). A entrega é pelo menos uma vez: se o commit falhar depois do
+publish, a mensagem sai de novo, e os consumidores são idempotentes.
 
-Só a recusa do Pub/Sub (tópico inexistente, pedido inválido) conta tentativa. Falha do próprio
-relay ou do Pub/Sub encerra a rodada sem gastar tentativa de ninguém: uma queda de 10 minutos não
+Só a recusa do broker (tópico sem fila, pedido inválido) conta tentativa. Falha do próprio relay
+ou do broker encerra a rodada sem gastar tentativa de ninguém: uma queda de 10 minutos não
 abandona as mensagens. Mensagem recusada 10 vezes fica na tabela para investigação.
 """
 
@@ -28,7 +27,7 @@ from aid_relay.publisher import Message, Publisher, PublishError
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 10
-# Abaixo dos 60 s do Cloud Run e do Scheduler, com folga para o último lote.
+# Abaixo dos 60 s do serviço e do agendador, com folga para o último lote.
 ROUND_SECONDS = 40.0
 # Com a outbox vazia, a rodada continua olhando a cada 2 s até o prazo: um alerta gravado no meio
 # da rodada sai em segundos, não no minuto seguinte (#41).

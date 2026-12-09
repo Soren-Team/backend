@@ -3,7 +3,7 @@ quem precisa que os dados não saiam do Brasil. Só a região do Brasil é aceit
 só fala com o endpoint regional e com o servidor de metadados (outro host é recusado). No
 dedicado, a geração usa só a capacidade provisionada (Provisioned Throughput, sem transbordo
 para a compartilhada), no projeto da plataforma ou do cliente. Autenticação pela conta de
-serviço do Cloud Run (servidor de metadados); saída em JSON com `responseJsonSchema`, validada de
+serviço (servidor de metadados); saída em JSON com `responseJsonSchema`, validada de
 novo pelo Pydantic.
 Embeddings `text-embedding-005` (768 dimensões).
 """

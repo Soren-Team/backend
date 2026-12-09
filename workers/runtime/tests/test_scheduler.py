@@ -1,25 +1,8 @@
-"""O agendador fora do GCP (Railway) tem os mesmos jobs e horários do Terraform."""
+"""O agendador do Railway tem os jobs que o produto espera, com os horários certos."""
 
-import re
 from datetime import UTC, datetime
-from pathlib import Path
 
 from aid_worker.scheduler import JOBS, due
-
-STACK = Path(__file__).resolve().parents[3] / "infrastructure/terraform/stack/main.tf"
-# Dependem do GCP (Cloud Monitoring e GCS): fora do agendador local.
-GCP_ONLY = {"/platform/metrics", "/backup/storage"}
-
-
-def test_mesmos_jobs_do_cloud_scheduler() -> None:
-    text = STACK.read_text(encoding="utf-8")
-    found = set()
-    for block in re.findall(r'resource "google_cloud_scheduler_job" "\w+" \{(.*?)\n\}', text, re.S):
-        schedule = re.search(r'schedule\s*=\s*"([^"]+)"', block)
-        target = re.search(r'module\.workers\["(\w+)"\]\.uri\}(/[^"]*)"', block)
-        if schedule and target and target.group(2) not in GCP_ONLY:
-            found.add((schedule.group(1), target.group(1), target.group(2)))
-    assert found == set(JOBS)
 
 
 def test_cron_dos_jobs() -> None:
@@ -29,3 +12,19 @@ def test_cron_dos_jobs() -> None:
     assert not due("*/10 * * * *", at)
     assert due("15 6 * * *", at)
     assert not due("0 6 * * *", at)
+
+
+def test_jobs_esperados() -> None:
+    """Os jobs do produto (relay, conectores, correlação, notificador, diagnóstico e retenção)."""
+    assert {path for _, _, path in JOBS} == {
+        "/relay",
+        "/schedule",
+        "/close",
+        "/alerts/scan",
+        "/enrichment/expire",
+        "/stats",
+        "/knowledge/reindex",
+        "/retention/run",
+        "/ai/verify",
+        "/audit/auth-events",
+    }

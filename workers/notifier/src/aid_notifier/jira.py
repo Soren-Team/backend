@@ -5,7 +5,7 @@ Atlassian gira a cada renovação e volta para o Vault na hora. Tópicos:
 
 - `itsm.ticket`: cria o chamado reservado em `incident_tickets` (uma vez por Incidente). A
   tentativa reserva a linha por 5 min e, antes de criar, procura a issue pelo rótulo do
-  chamado: entrega repetida do Pub/Sub ou worker que caiu depois do POST não duplica;
+  chamado: entrega repetida do broker ou worker que caiu depois do POST não duplica;
 - `itsm.sync`: registra (ou renova) o webhook do Jira e lê status e comentários dos chamados
   abertos (ou só o da issue do evento). O webhook do Jira só dispara esta leitura: o que vale
   é o que a API do Jira devolve;

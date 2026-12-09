@@ -33,13 +33,13 @@ Os valores medidos no drill ficam no [registro](#registro-dos-drills).
    uv run python scripts/db_fingerprint.py compare origem.json restaurado.json   # "íntegro" ou as diferenças
    ```
    A comparação usa a contagem de cada tabela do schema `doctor` até `T` (por `created_at`, ou `ingested_at` nos Eventos) e o md5 de uma amostra de 1.000 linhas. Ficam fora as filas e os agregados cujas linhas saem depois de criadas (outbox, idempotência, deltas de uso, agregado do Dashboard, contadores) e, com `--until`, as tabelas sem coluna de data. Uma linha alterada depois de `T` aparece como "amostra diferente": confira se a alteração é posterior ao ponto antes de tratar como falha.
-5. **Arquivos:** copie uma pasta de Organização do bucket de backup para um bucket temporário e confira o sha256 de uma amostra contra o original (`gcloud storage hash`).
+5. **Arquivos:** copie uma pasta de Organização do bucket de backup para um bucket temporário e confira o sha256 de uma amostra contra o original.
 6. **Meça e registre** RTO (do passo 3 até o passo 4 íntegro) e RPO (`T` menos o último dado presente no restaurado) no registro abaixo.
 7. **Apague o projeto restaurado** e o bucket temporário: eles têm dados de clientes.
 
 ## Recuperação de verdade
 
-1. **Declare o incidente** e congele as escritas do Doctor: Cloud Scheduler pausado (relay, Conectores, retenção, backup) e a API com `min/max instances = 0`. O jayv-coder continua no ar.
+1. **Declare o incidente** e congele as escritas do Doctor: agendador pausado (relay, Conectores, retenção, backup) e a API sem instâncias. O jayv-coder continua no ar.
 2. Siga os passos 1 a 4 do drill, com `T` logo antes do problema.
 3. **Copie o schema `doctor`** do projeto restaurado para o de produção:
    ```bash
