@@ -725,7 +725,7 @@ async def diagnose(
             others=lambda name: provider_for(name, None),
         )
         # O modelo local pode levar até 10 min: a posse é renovada enquanto ele pensa, para uma
-        # reentrega do Pub/Sub não tomar o Diagnóstico no meio.
+        # reentrega do broker não tomar o Diagnóstico no meio.
         async with keep_lease(engine, diagnosis.id, enabled=local):
             draft = await motor.run(
                 loader,
@@ -744,7 +744,7 @@ async def diagnose(
         if diagnosis.attempts >= MAX_ATTEMPTS:
             await fail(engine, diagnosis, "Erro interno ao gerar o Diagnóstico.")
             return "failed"
-        # Banco ou rede: devolve à fila e deixa o Pub/Sub reentregar.
+        # Banco ou rede: devolve à fila e deixa o broker reentregar.
         await release(engine, diagnosis)
         raise
     return draft.status if published else "ignored"

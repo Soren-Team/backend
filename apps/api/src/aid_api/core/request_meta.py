@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request, Response
 
 _meta: ContextVar[dict[str, str] | None] = ContextVar("request_meta", default=None)
 IP = re.compile(r"^[0-9A-Fa-f.:]{2,45}$")
-# Quantos saltos do fim do X-Forwarded-For são proxies confiáveis. O balanceador do Cloud Run
+# Quantos saltos do fim do X-Forwarded-For são proxies confiáveis. O proxy de borda do Railway
 # acrescenta o IP de quem conectou, então o último item é sempre verdadeiro (padrão 1); com a web
 # (Next.js) na frente, repassando o IP do navegador, use 2. O que vem antes disso é declarado
 # pelo cliente e não entra na auditoria.

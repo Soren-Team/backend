@@ -101,7 +101,7 @@ def test_meta_da_requisicao_para_a_auditoria() -> None:
         ],
         "client": ("10.0.0.2", 1234),
     }
-    # Só o último salto (o que o balanceador do Cloud Run acrescentou) é confiável por padrão.
+    # Só o último salto (o que o proxy de borda acrescentou) é confiável por padrão.
     assert describe(Request(scope)) == {
         "request_id": "req-1",
         "ip": "10.0.0.1",

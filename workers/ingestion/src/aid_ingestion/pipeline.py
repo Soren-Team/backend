@@ -5,7 +5,7 @@ do conteúdo. Idempotente: Importação já encerrada é ignorada; se o worker c
 entrega refaz tudo depois que o prazo do primeiro vence, e o `dedup_key` impede Evento repetido.
 Os contadores finais saem do banco, não da memória, para continuarem certos depois de uma queda.
 
-Erro de infraestrutura (banco, rede) sobe e o Pub/Sub reentrega. Qualquer outro erro encerra a
+Erro de infraestrutura (banco, rede) sobe e o broker reentrega. Qualquer outro erro encerra a
 Importação como `failed`: repetir não adiantaria, e ela não pode ficar presa em `processing`.
 """
 

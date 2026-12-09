@@ -63,12 +63,6 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
       # Storage entra a partir do ticket #11 (Importação manual).
       - run: supabase start -x realtime,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
-      - name: Emulador do Pub/Sub
-        run: |
-          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
-            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=aid-local
-          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8085/ && exit 0; sleep 2; done
-          docker logs pubsub; exit 1
       # O broker do Railway (ADR-0024): a mesma versão do .railway/railway.ts.
       - name: RabbitMQ
         run: |
@@ -81,7 +75,6 @@ jobs:
         env:
           INTEGRATION_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           SUPABASE_URL: http://127.0.0.1:54321
-          PUBSUB_EMULATOR_HOST: 127.0.0.1:8085
           AMQP_TEST_URL: amqp://aid:aid@127.0.0.1:5672/
         run: |
           SUPABASE_SERVICE_ROLE_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" uv run pytest \
@@ -89,7 +82,6 @@ jobs:
             apps/api/tests/test_api_isolation.py \
             workers/ingestion/tests/test_ingestion_pipeline.py \
             workers/ingestion/tests/test_ingestion_storage.py \
-            workers/relay/tests/test_relay.py \
             workers/relay/tests/test_rabbit.py \
             workers/relay/tests/test_relay_rabbit.py \
             workers/runtime/tests/test_worker_rabbit.py \
@@ -106,22 +98,6 @@ jobs:
             workers/runtime/tests/test_trace_end_to_end.py \
             tests/operations \
             packages/knowledge/tests/test_knowledge_db.py
-
-  terraform:
-    name: Terraform (fmt, validate, tflint, test)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: infrastructure/terraform
-    steps:
-      - uses: actions/checkout@v5
-      - uses: hashicorp/setup-terraform@v3
-      - uses: terraform-linters/setup-tflint@v5
-      - run: terraform fmt -check -recursive
-      - run: terraform -chdir=stack init -backend=false -input=false
-      - run: terraform -chdir=stack validate
-      - run: tflint --recursive --config="$PWD/.tflint.hcl"
-      - run: terraform -chdir=stack test
 
   images:
     name: Imagens Docker

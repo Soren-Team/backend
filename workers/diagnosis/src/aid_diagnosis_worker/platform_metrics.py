@@ -1,6 +1,6 @@
-"""Métricas da plataforma a cada minuto (ticket #34), pelo Cloud Scheduler: as medidas do banco
+"""Métricas da plataforma a cada minuto (ticket #34), pelo agendador: as medidas do banco
 (`doctor.platform_health`) e a CPU e o disco do Supabase (Metrics API, com a chave de serviço
-que só este worker e o de ingestão têm), gravadas no Cloud Monitoring."""
+que só este worker e o de ingestão têm), gravadas no Cloud Monitoring (ADR-0027)."""
 
 import json
 import logging

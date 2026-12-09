@@ -4,8 +4,8 @@ O motor de diagnóstico chega ao LLM só por `GuardedLLM` (`packages/diagnosis-e
 
 | Provedor | Modelos | Embeddings | Credencial |
 |---|---|---|---|
-| `anthropic` (padrão) | `claude-sonnet-5-5` (tier `reasoning`), `claude-haiku-5-5` (`fast`) | Voyage `voyage-3`, 1024 dimensões | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` (Secret Manager) |
-| `vertex` | Gemini `gemini-2.5-pro` / `gemini-2.5-flash` em southamerica-east1 | `text-embedding-005`, 768 dimensões | conta de serviço do Cloud Run, `GCP_PROJECT_ID` |
+| `anthropic` (padrão) | `claude-sonnet-5-5` (tier `reasoning`), `claude-haiku-5-5` (`fast`) | Voyage `voyage-3`, 1024 dimensões | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` (Railway) |
+| `vertex` | Gemini `gemini-2.5-pro` / `gemini-2.5-flash` em southamerica-east1 | `text-embedding-005`, 768 dimensões | conta de serviço, `GCP_PROJECT_ID` |
 
 A dimensão do embedding é do provedor: trocar de provedor numa Organização com Base de conhecimento exige reindexar (#26).
 

@@ -98,7 +98,7 @@ class PublicOnlyBackend(httpcore.AsyncNetworkBackend):
                 raise httpcore.ConnectError("nome não resolveu") from exc
         if not all_public(addresses):
             raise httpcore.ConnectError("endereço não público")
-        # IPv4 primeiro (o Cloud Run sai por IPv4) e, se um endereço não conectar, o próximo:
+        # IPv4 primeiro (o serviço sai por IPv4) e, se um endereço não conectar, o próximo:
         # todos já foram conferidos como públicos.
         ordered = sorted(addresses, key=lambda a: ipaddress.ip_address(a).version)
         failure: Exception | None = None

@@ -1,5 +1,5 @@
 """Backup dos arquivos do Storage (ticket #33): espelho dos buckets do Doctor num bucket GCS em
-southamerica-east1, chamado de hora em hora pelo Cloud Scheduler.
+southamerica-east1, chamado de hora em hora pelo agendador.
 
 - **Remoção primeiro:** o que a origem apagou (retenção, LGPD, exclusão total) sai do espelho
   antes das cópias, e uma cópia com falha não segura a remoção. O bucket tem versionamento: o
@@ -79,7 +79,7 @@ class StorageSource:
 
 
 class GcsTarget:
-    """Bucket GCS pela API JSON, com o token da service account do Cloud Run."""
+    """Bucket GCS pela API JSON, com o token da service account."""
 
     def __init__(self, bucket: str, client: httpx.AsyncClient) -> None:
         self.bucket = bucket

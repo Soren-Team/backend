@@ -1,4 +1,4 @@
-"""Tópicos que o worker de ingestão consome. As dependências saem do ambiente do Cloud Run."""
+"""Tópicos que o worker de ingestão consome. As dependências saem do ambiente do serviço."""
 
 import os
 from collections.abc import Awaitable, Callable, Mapping

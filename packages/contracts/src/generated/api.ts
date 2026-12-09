@@ -2805,7 +2805,7 @@ export interface components {
     /**
      * ExecutionSearch
      * @description Busca no corpo, não na URL: o termo pode ser um número de pedido, e URL vai para os logs
-     *     do Cloud Run e do proxy. A Referência de negócio vira HMAC no servidor antes de consultar.
+     *     da API e do proxy. A Referência de negócio vira HMAC no servidor antes de consultar.
      */
     ExecutionSearch: {
       /** Q */

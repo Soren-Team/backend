@@ -1,4 +1,4 @@
-"""Tópicos do worker de diagnóstico. As dependências saem do ambiente do Cloud Run."""
+"""Tópicos do worker de diagnóstico. As dependências saem do ambiente do serviço."""
 
 import os
 from collections.abc import Awaitable, Callable, Mapping
@@ -90,7 +90,7 @@ async def reindex() -> dict[str, int]:
     return {"queued": await reindex_stale(engine(), provider_for)}
 
 
-# A cada 5 min (Cloud Scheduler): consulta de enriquecimento sem resposta não prende o
+# A cada 5 min (agendador): consulta de enriquecimento sem resposta não prende o
 # Diagnóstico (#40).
 @router.post("/enrichment/expire")
 async def enrichment_expire() -> dict[str, int]:
@@ -101,7 +101,7 @@ async def enrichment_expire() -> dict[str, int]:
     }
 
 
-# Diário (Cloud Scheduler): o endpoint e a região efetivos de cada perfil de IA em uso (#45).
+# Diário (agendador): o endpoint e a região efetivos de cada perfil de IA em uso (#45).
 @router.post("/ai/verify")
 async def ai_verify() -> dict[str, Any]:
     return {"checks": await verify_profiles(engine(), provider_for)}
@@ -125,7 +125,7 @@ async def storage_backup() -> dict[str, int]:
 
 @router.post("/platform/metrics")
 async def platform_metrics() -> dict[str, float]:
-    """A cada minuto (Cloud Scheduler): medidas da plataforma no Cloud Monitoring (#34)."""
+    """A cada minuto (agendador): medidas da plataforma no Cloud Monitoring (#34)."""
     async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
         return await push_metrics(
             engine(),

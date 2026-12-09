@@ -1,4 +1,4 @@
-"""Atributos que o handler recebe de uma mensagem do RabbitMQ: os mesmos do Pub/Sub, sem os
+"""Atributos que o handler recebe de uma mensagem do RabbitMQ: os atributos da outbox, sem os
 cabeçalhos do broker nem o da tentativa."""
 
 from types import SimpleNamespace

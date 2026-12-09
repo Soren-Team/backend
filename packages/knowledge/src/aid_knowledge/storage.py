@@ -33,6 +33,6 @@ class KnowledgeStore:
             response = await client.get(f"{self.base}/{quote(path)}", headers=self.headers)
         if missing(response):
             return None
-        # Rede, 5xx ou configuração errada: sobe, e o Pub/Sub reentrega a mensagem.
+        # Rede, 5xx ou configuração errada: sobe, e o broker reentrega a mensagem.
         response.raise_for_status()
         return response.content

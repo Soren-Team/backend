@@ -3,9 +3,9 @@
 ## Como uma Sincronização roda
 
 ```text
-Cloud Scheduler (1/min) → worker-connectors POST /schedule
+agendador (1/min) → worker-connectors POST /schedule
   Conectores ativos ou em falha com next_run_at vencido → outbox connector.sync (e next_run_at += intervalo)
-relay → Pub/Sub connector.sync → worker-connectors
+relay → RabbitMQ connector.sync → worker-connectors
   claim: trava o Conector; Sincronização em curso há menos de 10 min → "busy"; mais antiga → "interrompida"
   credencial: doctor.get_connector_secret (Vault, só service_role, registrado na auditoria)
   runtime (aid_connectors.runtime.run_sync): coleta lote a lote, com timeout por lote e retry com backoff exponencial e jitter
@@ -169,7 +169,7 @@ Config:
   - nanossegundos truncados em microssegundos.
 - **Teste de conexão sem `logging.viewer`:** a mensagem diz qual permissão falta (`logging.logEntries.list`), em qual Service Account e em qual projeto. Com a API do Logging desativada, a mensagem diz isso, e não manda conceder papel.
 - **Prévia:** o teste antes de salvar (`POST /connectors/test`, usado pelo assistente) lê uma página (até 1.000 entradas) da última hora com os filtros e diz quantas atendem ("48 registros na última hora…", ou "Mais de 1.000…"). O teste de um Conector salvo lê uma entrada só: prova o acesso sem gastar a cota do cliente.
-- **Testes:** `AID_GCP_OAUTH_URL` e `AID_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O Terraform não as define.
+- **Testes:** `AID_GCP_OAUTH_URL` e `AID_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O `railway.ts` não as define.
 - O enriquecimento com o Cloud Trace (opcional no ticket) fica para depois.
 
 ## Tela (ticket #16)

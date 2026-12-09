@@ -33,7 +33,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "epic": ("5319E7", "Ticket de acompanhamento"),
     "frontend": ("0E8A16", "Next.js / PWA"),
     "backend": ("FBCA04", "FastAPI / workers"),
-    "infra": ("BFD4F2", "GCP, Terraform, CI/CD"),
+    "infra": ("BFD4F2", "Railway, CI/CD"),
     "database": ("006B75", "Supabase Postgres, migrações, RLS"),
     "ai": ("D876E3", "LLM, RAG, avaliação"),
     "security": ("B60205", "Segurança e isolamento"),

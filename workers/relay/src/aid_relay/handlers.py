@@ -1,4 +1,4 @@
-"""Rodada do relay, chamada pelo Cloud Scheduler a cada minuto (POST /relay, com OIDC)."""
+"""Rodada do relay, chamada pelo agendador a cada minuto (POST /relay)."""
 
 import os
 from functools import lru_cache
@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aid_relay.publisher import Publisher, PubSubPublisher
+from aid_relay.publisher import Publisher
 from aid_relay.rabbit import RabbitPublisher, Topology
 from aid_relay.relay import FOLLOW_SECONDS, drain
 
@@ -22,18 +22,14 @@ def engine() -> AsyncEngine:
 
 @lru_cache
 def publisher() -> Publisher:
-    """Com `AMQP_URL`, o RabbitMQ (Railway, ADR-0024); sem, o Pub/Sub (ou o emulador)."""
-    if url := os.environ.get("AMQP_URL"):
-        return RabbitPublisher(url, Topology())
-    return PubSubPublisher(
-        os.environ["GCP_PROJECT_ID"], emulator_host=os.environ.get("PUBSUB_EMULATOR_HOST")
-    )
+    """O broker é o RabbitMQ do Railway (ADR-0024), declarado por quem conecta."""
+    return RabbitPublisher(os.environ["AMQP_URL"], Topology())
 
 
 router = APIRouter()
 
 
-# Disparado pelo Cloud Scheduler: sempre 200, a próxima rodada retoma o que faltou.
+# Disparado pelo agendador: sempre 200, a próxima rodada retoma o que faltou.
 @router.post("/relay")
 async def relay() -> dict[str, int]:
     stats = await drain(engine(), publisher(), follow=FOLLOW_SECONDS)
@@ -41,8 +37,8 @@ async def relay() -> dict[str, int]:
 
 
 # Status interno para os operadores da plataforma (#34), fora da API dos tenants: o relay só
-# aceita chamada com o IAM (`run.invoker`), dado no Terraform ao grupo de operadores. Só números
-# de todas as Organizações juntas; os limites são os dos alertas.
+# atende na rede privada do Railway (nenhum domínio público). Só números de todas as Organizações
+# juntas; os limites são os dos alertas.
 @router.get("/admin/health")
 async def admin_health() -> dict[str, Any]:
     async with engine().begin() as connection:

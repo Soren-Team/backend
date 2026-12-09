@@ -67,7 +67,7 @@ TOPICS: dict[str, Handler] = {
 router = APIRouter()
 
 
-# A cada minuto (Cloud Scheduler): taxa de erro, Diagnóstico aguardando revisão e as novas
+# A cada minuto (agendador): taxa de erro, Diagnóstico aguardando revisão e as novas
 # tentativas dos webhooks (#42).
 @router.post("/alerts/scan")
 async def alerts_scan() -> dict[str, int]:

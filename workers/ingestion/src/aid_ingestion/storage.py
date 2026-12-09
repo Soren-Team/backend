@@ -24,7 +24,7 @@ class SupabaseObjectStore(ObjectStore):
         self.headers = {"apikey": service_key, "authorization": f"Bearer {service_key}"}
 
     async def read(self, path: str) -> bytes | None:
-        # Falha de rede ou 5xx sobe como exceção: o Pub/Sub reentrega a mensagem.
+        # Falha de rede ou 5xx sobe como exceção: o broker reentrega a mensagem.
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0)) as client:
             response = await client.get(f"{self.base}/{quote(path)}", headers=self.headers)
         if response.status_code == 404 or (response.status_code == 400 and missing(response)):

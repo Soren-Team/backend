@@ -1,6 +1,6 @@
 // O projeto do Railway (ADR-0024) bate com o código: um serviço por worker que consome tópicos
-// (os mesmos do Terraform, em workers/relay/src/aid_relay/emulator.py), os workers chamados pelo
-// agendador, a API e o RabbitMQ com volume.
+// (em workers/relay/src/aid_relay/topics.py), os workers chamados pelo agendador, a API e o
+// RabbitMQ com volume.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createRailwayContext, project, type ResourceNode, type ServiceNode } from "railway/iac";
@@ -28,7 +28,7 @@ function literal(service: ServiceNode | undefined, name: string): string | null 
 }
 
 const consumers = [
-  ...read("workers/relay/src/aid_relay/emulator.py").matchAll(/"[a-z.]+": \("(\w+)", \d+\)/g),
+  ...read("workers/relay/src/aid_relay/topics.py").matchAll(/"[a-z.]+": \("(\w+)", \d+\)/g),
 ].map((match) => `worker-${match[1] ?? ""}`);
 const scheduled = [
   ...read("workers/runtime/src/aid_worker/scheduler.py").matchAll(/\("[^"]+", "(\w+)", "\//g),

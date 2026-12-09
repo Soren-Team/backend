@@ -1,6 +1,5 @@
-// Integration AI Doctor no Railway (ADR-0024), fora do GCP: a API, um serviço por worker, o
-// agendador (o Cloud Scheduler daqui) e o RabbitMQ no lugar do Pub/Sub. No GCP, o deploy continua
-// no Terraform (infrastructure/terraform). O app é o site da JayV (`/doctor`, ADR-0023).
+// Integration AI Doctor no Railway (ADR-0024), a única infraestrutura: a API, um serviço por
+// worker, o agendador e o RabbitMQ com volume. O app é o site da JayV (`/doctor`, ADR-0023).
 //
 // Aplicar: `railway config plan` e `railway config apply` (docs/operations/railway.md). Os
 // segredos e as URLs ficam nas variáveis compartilhadas do projeto (`ctx.shared.*`), definidas
@@ -49,7 +48,7 @@ export default defineRailway((ctx, project) => {
 
   const common = {
     LOG_LEVEL: "INFO",
-    GCP_PROJECT_ID: "aid-local",
+    GCP_PROJECT_ID: shared("GCP_PROJECT_ID"),
     OTEL_ENABLED: "false",
     // Sem HOST: o padrão 0.0.0.0 da imagem. O healthcheck do Railway chega por IPv4, e a rede
     // privada dos ambientes criados depois de 16/10/2025 resolve `*.railway.internal` também em
@@ -146,7 +145,7 @@ export default defineRailway((ctx, project) => {
     worker("relay"),
   ];
 
-  // Os jobs do Cloud Scheduler (os mesmos do Terraform, menos métricas e backup, que são do GCP).
+  // Os jobs do agendador, a cada minuto (menos métricas e backup, que dependem do GCP).
   const scheduler = python(
     "scheduler",
     {

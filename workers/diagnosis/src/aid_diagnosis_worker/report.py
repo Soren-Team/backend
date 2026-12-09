@@ -197,7 +197,7 @@ async def still_running(engine: AsyncEngine, report_id: str) -> bool:
 
 
 async def give_up_or_release(engine: AsyncEngine, report: Any) -> bool:
-    """Falha: volta à fila (o Pub/Sub reentrega) ou, na última tentativa, fica `failed`."""
+    """Falha: volta à fila (o broker reentrega) ou, na última tentativa, fica `failed`."""
     final = bool(report.attempts >= MAX_ATTEMPTS)
     async with engine.begin() as connection:
         await platform_role(connection)
@@ -220,7 +220,7 @@ async def generate_report(engine: AsyncEngine, payload: Mapping[str, Any], stora
     report = await claim(engine, str(payload["report_id"]))
     if report is None:
         if await still_running(engine, str(payload["report_id"])):
-            # Outra entrega tem a posse (ou caiu no meio): erro, para o Pub/Sub entregar de novo
+            # Outra entrega tem a posse (ou caiu no meio): erro, para o broker entregar de novo
             # depois do backoff, quando a posse vencida deixa retomar.
             raise ReportBusyError(str(payload["report_id"]))
         return "ignored"

@@ -1,29 +1,29 @@
 # Railway
 
-Alternativa ao GCP para rodar a plataforma inteira, no lugar do antigo Dokploy ([ADR-0024](../adr/0024-railway-com-rabbitmq.md)). O projeto é descrito em [.railway/railway.ts](../../.railway/railway.ts) (Infrastructure as Code do Railway). Ele tem 9 serviços e um volume:
+A única infraestrutura da plataforma, no lugar do antigo Dokploy e do GCP ([ADR-0024](../adr/0024-railway-com-rabbitmq.md), [ADR-0027](../adr/0027-fim-do-caminho-gcp.md)). O projeto é descrito em [.railway/railway.ts](../../.railway/railway.ts) (Infrastructure as Code do Railway). Ele tem 9 serviços e um volume:
 
 | Serviço | O que é | Rede |
 |---|---|---|
 | `api` | API (`aid_api.main:app`) | domínio público, porta 8080 |
 | `worker-ingestion`, `worker-correlation`, `worker-diagnosis`, `worker-connectors`, `worker-notifier` | workers: consomem as filas dos seus tópicos e atendem as rotas do agendador | privada (`<serviço>.railway.internal:8080`) |
 | `worker-relay` | relay da outbox: publica no RabbitMQ ([outbox.md](outbox.md)) | privada |
-| `scheduler` | os jobs do Cloud Scheduler, a cada minuto (`python -m aid_worker.scheduler`) | só sai |
-| `rabbitmq` | o broker no lugar do Pub/Sub, com o volume `rabbitmq-data` em `/var/lib/rabbitmq` | privada, porta 5672 |
+| `scheduler` | os jobs do agendador, a cada minuto (`python -m aid_worker.scheduler`) | só sai |
+| `rabbitmq` | o broker, com o volume `rabbitmq-data` em `/var/lib/rabbitmq` | privada, porta 5672 |
 
 Todos os serviços Python saem do mesmo `infrastructure/docker/python.Dockerfile`; as variáveis `PACKAGE`, `APP` e `SYSTEM_PACKAGES` de cada serviço viram argumentos do build. Eles escutam em `0.0.0.0` (IPv4): o healthcheck do Railway chega por IPv4, e a rede privada resolve `*.railway.internal` em IPv4 nos ambientes criados depois de 16/10/2025. Não use `HOST=::`: o uvicorn escutaria só em IPv6 e o healthcheck falharia. Ambiente mais antigo, só com IPv6 na rede privada, precisa ser recriado. Ficam de fora o envio de métricas ao Cloud Monitoring, o backup do Storage no GCS, o tracing (OTEL desligado) e os perfis de IA do Brasil e dedicado (Vertex AI).
 
 ## Filas no RabbitMQ
 
-O relay publica cada mensagem da outbox na exchange `aid`, com a routing key do tópico, e espera a confirmação do broker. Cada tópico tem a sua fila (`aid.<tópico>`, quorum), e o worker do tópico a consome. O comportamento é o das assinaturas do Pub/Sub no Terraform:
+O relay publica cada mensagem da outbox na exchange `aid`, com a routing key do tópico, e espera a confirmação do broker. Cada tópico tem a sua fila (`aid.<tópico>`, quorum), e o worker do tópico a consome. O comportamento:
 
 - sucesso confirma a mensagem;
 - falha volta à fila depois de 10 s, 30 s, 90 s e 270 s (filas `aid.retry.<n>s`);
 - depois da 5ª falha, a mensagem vai para `aid.dead.<tópico>` e fica 7 dias;
 - se o worker cair no meio, o broker reentrega; a fila quorum manda à DLQ a mensagem que derruba o worker 5 vezes.
-- mensagem que ninguém consome em 7 dias também vai para a DLQ, como a retenção do Pub/Sub;
-- cada worker processa até 8 mensagens ao mesmo tempo, somadas todas as suas filas, como a concorrência do Cloud Run.
+- mensagem que ninguém consome em 7 dias também vai para a DLQ;
+- cada worker processa até 8 mensagens ao mesmo tempo, somadas todas as suas filas.
 
-Mensagem de tópico sem fila volta para o relay e conta uma tentativa na outbox, como a recusa do Pub/Sub. Se o broker cair, os workers reconectam e voltam a consumir sozinhos, e o `/healthz` responde 503 enquanto não consomem. Quem conecta (relay e workers) declara as filas; a declaração é idempotente.
+Mensagem de tópico sem fila volta para o relay e conta uma tentativa na outbox. Se o broker cair, os workers reconectam e voltam a consumir sozinhos, e o `/healthz` responde 503 enquanto não consomem. Quem conecta (relay e workers) declara as filas; a declaração é idempotente.
 
 Para ver as DLQs: `railway ssh --service rabbitmq` e depois `rabbitmqctl list_queues name messages | grep dead`.
 

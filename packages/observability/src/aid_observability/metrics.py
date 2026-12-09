@@ -1,5 +1,5 @@
 """Métricas da plataforma no Cloud Monitoring (`custom.googleapis.com/aid/<nome>`), gravadas
-direto pela API REST a cada minuto: no Cloud Run a CPU fica parada fora das requisições, e um
+direto pela API REST a cada minuto: no serviço a CPU fica parada fora das requisições, e um
 exportador periódico perderia pontos."""
 
 import time

@@ -106,7 +106,7 @@ class RoleChange(BaseModel):
     role: Role
 
 
-# No corpo, não na URL como no ticket: caminho de requisição vai para os logs do Cloud Run.
+# No corpo, não na URL como no ticket: caminho de requisição vai para os logs da API.
 class Acceptance(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

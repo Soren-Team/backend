@@ -13,32 +13,32 @@ Premissa do PRD §12: **100 mil Eventos por dia** e **1.000 Diagnósticos por m�
 | API de leitura | 50 Usuários simultâneos (Dashboard, Incidentes, Execuções) | p95 < 500 ms, sem 5xx acima de 0,1% |
 | Diagnósticos | 100 em 1 h | todos terminados; tempo até a publicação registrado |
 
-- **Lag de ingestão:** `events.ingested_at − events.timestamp`. O k6 envia o Evento com o instante do envio, então o lag soma API, outbox, relay (1 min), Pub/Sub e o worker de ingestão. O relay roda a cada minuto, então o lag mínimo esperado fica entre 0 e 60 s: a meta de p95 < 60 s depende do relay não atrasar.
+- **Lag de ingestão:** `events.ingested_at − events.timestamp`. O k6 envia o Evento com o instante do envio, então o lag soma API, outbox, relay (1 min), RabbitMQ e o worker de ingestão. O relay roda a cada minuto, então o lag mínimo esperado fica entre 0 e 60 s: a meta de p95 < 60 s depende do relay não atrasar.
 - **Zero perda:** Eventos aceitos pela API (o `events_accepted` do k6) = Eventos gravados com `attributes.load_run` = o `RUN_ID` da rodada, sem lote pendente ou com falha (`scripts/load_report.py`).
 
 ## Dimensionamento inicial
 
 ### Conexões
 
-O `aid_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o Railway usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. No GCP, sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
+O `aid_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o Railway usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. Sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
 
 ```text
 clientes = api_max_instances × api_concurrency + Σ(max_instances de cada worker) × worker_concurrency
          = 4 × 40 + (5 × 3 + 1) × 8 = 288  ≤  supavisor_client_budget (300)
 ```
 
-O projeto Supabase é compartilhado com o jayv-coder em produção: o Doctor fica com uma **fatia** dos clientes do Supavisor (`supavisor_client_budget`). O `check "conexoes_cabem_no_supavisor"` do Terraform barra o plano que passar dela, e o teste `dimensionamento_acima_do_supavisor_e_barrado` garante que a checagem existe.
+O projeto Supabase é compartilhado com o jayv-coder em produção: o Doctor fica com uma **fatia** dos clientes do Supavisor (`supavisor_client_budget`). Subir serviços ou concorrência no Railway sem aumentar a fatia pode estourar o Supavisor; o dimensionamento abaixo respeita essa conta.
 
 O `pool_size` do Supavisor (conexões reais no Postgres) é configurado no painel do projeto, que pertence ao jayv-coder. Ele não muda sem acordo. Para o Doctor, o que pesa são as transações curtas (o worker de ingestão grava um lote por transação, e a API faz uma por requisição). Com transações de ~20 ms, 15 conexões reais atendem centenas de clientes.
 
-### Cloud Run
+### Serviços no Railway
 
 | Serviço | Concorrência | Máx. instâncias | Por quê |
 |---|---|---|---|
 | API | 40 | 4 | 50 Usuários a ~1 requisição/s cabem em 2 instâncias; 4 deixam folga para o pico de ingestão (1 lote/s por Integração) |
-| Workers (cada) | 8 | 3 | push do Pub/Sub com ack até 600 s; a ingestão de um lote de 200 Eventos leva centenas de ms |
+| Workers (cada) | 8 | 3 | consumo do RabbitMQ com ack até 600 s; a ingestão de um lote de 200 Eventos leva centenas de ms |
 
-Os valores são variáveis da stack (`api_max_instances`, `api_concurrency`, `worker_max_instances`, `worker_concurrency`). O `notifier` (#41) tem `max_instances = 1` fixo: volume baixo e a deduplicação serializa por assunto. Os resultados da carga calibram os números.
+Os valores são a concorrência e as réplicas de cada serviço no Railway. O `notifier` (#41) tem réplica fixa de 1: volume baixo e a deduplicação serializa por assunto. Os resultados da carga calibram os números.
 
 ### Compute do Supabase
 
