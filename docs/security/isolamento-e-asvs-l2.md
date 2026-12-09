@@ -31,7 +31,7 @@ Legenda: ✅ atende, com a evidência; ⚠️ atende em parte ou depende da conf
 | Requisito | Status | Evidência |
 |---|---|---|
 | 1.1.2 Modelagem de ameaças por mudança | ⚠️ | Por ticket, nas ADRs e nas PRs; falta o documento de modelo de ameaças consolidado |
-| 1.2.2 Comunicação entre componentes autenticada | ✅ | Pub/Sub push com OIDC, Cloud Run interno, Cloud Scheduler com OIDC (Terraform `stack/`) |
+| 1.2.2 Comunicação entre componentes autenticada | ✅ | RabbitMQ na rede privada do Railway (sem domínio público); só a `api` expõe porta pública |
 | 1.2.3 Um mecanismo de autenticação central | ✅ | Supabase Auth; a API valida JWT (JWKS) e o banco repete com `auth.jwt()` |
 | 1.4.1 Controle de acesso aplicado num ponto confiável | ✅ | RLS no Postgres + `require_role` na API; funções `security definer` conferem o Papel na tabela |
 | 1.4.4 Um único mecanismo de controle de acesso | ✅ | `doctor.has_member_role` / `require_manager` em todas as funções; matriz da API em `core/permissions.py` |
@@ -60,7 +60,7 @@ Legenda: ✅ atende, com a evidência; ⚠️ atende em parte ou depende da conf
 |---|---|---|
 | 8.1.1 Dados sensíveis fora de cache do servidor | ✅ | `cache: "no-store"` nas chamadas da web; cache do LLM escopado por Organização e sem conteúdo bruto |
 | 8.1.2 Cópias temporárias protegidas | ✅ | Log bruto só no Storage privado, com retenção; texto bruto do documento promovido trocado pelo sanitizado e ilegível pelos membros |
-| 8.2.1 Cabeçalhos anti-cache em respostas sensíveis | ⚠️ | Conferir os cabeçalhos do Cloud Run/Next na configuração final |
+| 8.2.1 Cabeçalhos anti-cache em respostas sensíveis | ⚠️ | Conferir os cabeçalhos do Railway/Next na configuração final |
 | 8.2.2 Nada sensível no armazenamento do navegador | ✅ | `localStorage` só para preferências (tema) |
 | 8.3.1 Dados sensíveis no corpo, não na URL | ✅ | Buscas de Execuções, Incidentes e Base por POST |
 | 8.3.2 Usuário pode exportar e apagar seus dados | ⚠️ | Exclusão e retenção chegam no #29 (LGPD) |
