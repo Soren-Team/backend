@@ -4,6 +4,7 @@
 |---|---|
 | Ambientes, migrações no projeto Supabase do Soren e o hook de JWT | [environments.md](environments.md) |
 | Railway (a única infraestrutura, com RabbitMQ): criar o projeto e as variáveis | [railway.md](railway.md) |
+| Backend on Dokploy (VPS): compose, variables, domain, backups | [dokploy.md](dokploy.md) |
 | Rotação de segredos | [segredos.md](segredos.md) |
 | Observabilidade, alertas e `/admin/health` | [observabilidade.md](observabilidade.md) |
 | Runbooks dos alertas e da recuperação | [runbooks/](runbooks/) |
