@@ -41,8 +41,31 @@ const SKIP_TEXT = [
   /(^|\/)scripts\/check-english\.mjs$/, // this file's data IS Portuguese: the word lists
   /(^|\/)supabase\/.*\/i18n\//,
   /(^|\/)migrations\/.*i18n/,
-  /(^|\/)supabase\/migrations\//, // seeded translations, kept by data decision
 ];
+
+/** A migration file: its SQL comments are code, but every string literal in it
+ * is data. The member decided the seeded translations stay in the database as
+ * they are, so in a migration only the comments and the names are checked. Both
+ * the site's `supabase/migrations/` and the Supabase repo's `migrations/` at the
+ * root count, which is what the first version of this file got wrong. */
+const MIGRATION_DATA = [/(^|\/)migrations\/.*\.sql$/, /(^|\/)supabase\/migrations\/.*\.sql$/];
+
+/** Top-level domains, so a host name is not read as Portuguese words. */
+const TLD = new Set("com br dev io net org app co ai cloud site tech us uk de pt".split(" "));
+
+function dataFile(path) {
+  return MIGRATION_DATA.some((skip) => skip.test(path));
+}
+
+/** Strip host names before word matching: `supabase.com` used to count the
+ * Portuguese word "com" and fail an English line. A qualified name such as
+ * `soren.incidents` survives, because `incidents` is not a top-level domain. */
+function stripHosts(text) {
+  return text.replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi, (match) => {
+    const last = match.split(".").pop().toLowerCase();
+    return TLD.has(last) ? " " : match;
+  });
+}
 
 const CODE = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".sql", ".sh", ".bash", ".css", ".yml", ".yaml", ".json", ".toml"]);
 const PROSE = new Set([".md", ".mdx", ".txt"]);
@@ -128,9 +151,20 @@ export function looksPortugueseName(name) {
 }
 
 /** The text a person reads or comments, per language. */
-export function textOf(line, ext = ".ts") {
+export function textOf(line, ext = ".ts", commentsOnly = false) {
   const out = [];
   if (PROSE.has(ext)) return line;
+  if (commentsOnly) {
+    // A migration's data: only the comments speak to the reader of the code.
+    if (ext === ".sql") {
+      const dashes = line.indexOf("--");
+      if (dashes >= 0 && !/["']/.test(line.slice(0, dashes))) out.push(line.slice(dashes));
+      for (const match of line.matchAll(/\/\*([\s\S]*?)\*\//g)) out.push(match[1]);
+      return out.join(" ");
+    }
+    if (["#", "//", "*", "/*"].some((mark) => line.trimStart().startsWith(mark))) out.push(line);
+    return out.join(" ");
+  }
   if (["#", "//", "--", "*", "/*"].some((mark) => line.trimStart().startsWith(mark)) || /^\s*\*(.*)$/.test(line)) {
     out.push(line);
   }
@@ -150,13 +184,13 @@ export function textOf(line, ext = ".ts") {
 }
 
 /** Portuguese prose in one line of comment, documentation or text? */
-export function looksPortuguese(line, ext = ".ts") {
+export function looksPortuguese(line, ext = ".ts", commentsOnly = false) {
   if (line.includes("english-ok")) return false;
-  const text = textOf(line, ext);
+  const text = textOf(line, ext, commentsOnly);
   if (!text.trim()) return false;
   if (ACCENT.test(text)) return true;
-  // A link is not prose: strip it so its host does not count as words.
-  const words = text.replace(/https?:\/\/\S+/g, " ").toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
+  // A link or a host is not prose: strip it so it does not count as words.
+  const words = stripHosts(text.replace(/https?:\/\/\S+/g, " ")).toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
   const strong = new Set(words.filter((word) => STRONG.has(word))).size;
   const weak = new Set(words.filter((word) => WEAK.has(word))).size;
   // Two Portuguese domain words ("relatório", "incidente") never happen in
@@ -168,15 +202,28 @@ export function looksPortuguese(line, ext = ".ts") {
   return strong >= 1 || weak >= 3 || domain >= 2;
 }
 
+/** The Portuguese words a line carries, so a change can tell "rewrote an old
+ * Portuguese comment" from "wrote a new one". A rename such as `doctor_read` to
+ * `soren_read` inside a comment changes the line without adding Portuguese. */
+export function ptWords(line, ext = ".ts", commentsOnly = false) {
+  if (line.includes("english-ok")) return new Set();
+  const text = textOf(line, ext, commentsOnly);
+  if (!text.trim()) return new Set();
+  const words = stripHosts(text.replace(/https?:\/\/\S+/g, " ")).toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
+  return new Set(words.filter((word) => ACCENT.test(word) || STRONG.has(word) || WEAK.has(word) || NAME_WORDS.has(word)));
+}
+
 /** The identifier a line declares, if any: `def name`, `const name`, `class Name`. */
 export function declaredName(line) {
   const match = /\b(?:def|class|const|let|var|function|interface|type|enum|struct|func)\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(line);
   return match ? match[1] : null;
 }
 
-/** Added lines of a unified diff, as { path, line, text }. */
-function addedLines(diff) {
-  const result = [];
+/** Both sides of a unified diff: the lines the change adds, and the ones it
+ * replaces. The replaced ones are what the change already had in Portuguese. */
+function diffLines(diff) {
+  const added = [];
+  const removed = new Map();
   let path = null;
   let next = 0;
   for (const raw of diff.split("\n")) {
@@ -192,13 +239,16 @@ function addedLines(diff) {
     }
     if (path === null) continue;
     if (raw.startsWith("+")) {
-      result.push({ path, line: next, text: raw.slice(1) });
+      added.push({ path, line: next, text: raw.slice(1) });
       next += 1;
+    } else if (raw.startsWith("-")) {
+      if (!removed.has(path)) removed.set(path, []);
+      removed.get(path).push(raw.slice(1));
     } else if (raw.startsWith(" ")) {
       next += 1;
     }
   }
-  return result;
+  return { added, removed };
 }
 
 /** New and renamed paths of a change, which is where a Portuguese name enters. */
@@ -263,6 +313,7 @@ function main() {
 
   let lines;
   let paths;
+  let before = new Map();
   if (all) {
     lines = allLines(repo);
     paths = walk(repo);
@@ -276,7 +327,9 @@ function main() {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
       });
-      lines = addedLines(diff);
+      const parsed = diffLines(diff);
+      lines = parsed.added;
+      before = parsed.removed;
       paths = addedPaths(repo, base);
     } catch {
       console.error(`check-english: cannot read the diff against ${base}; use --all to scan the tree.`);
@@ -297,7 +350,13 @@ function main() {
       offending.push({ path: entry.path, line: entry.line, text: `Portuguese identifier: ${declared}` });
       continue;
     }
-    if (looksPortuguese(entry.text, ext)) offending.push(entry);
+    if (!looksPortuguese(entry.text, ext, dataFile(entry.path))) continue;
+    // Rewriting an old Portuguese line is not new Portuguese: a schema rename
+    // or a typo fix in a comment must not be held to a translation of the file.
+    // A word that the replaced lines did not have still fails.
+    const was = new Set((before.get(entry.path) ?? []).flatMap((line) => [...ptWords(line, ext, dataFile(entry.path))]));
+    if (was.size > 0 && [...ptWords(entry.text, ext, dataFile(entry.path))].every((word) => was.has(word))) continue;
+    offending.push(entry);
   }
 
   if (quiet) {
