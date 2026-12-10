@@ -31,7 +31,6 @@ make check       # lint + typecheck + testes (o mesmo que o CI)
 | `workers/*` | ingestion, correlation, diagnosis, connectors, retention |
 | `packages/*` | contracts, connectors, diagnosis-engine, knowledge, security |
 | `supabase/` | migrações, seed e testes pgTAP |
-| `.railway/railway.ts` | Railway (única infraestrutura), com RabbitMQ (ADR-0024, ADR-0027) |
 | `tests/*` | integração, segurança, avaliação, carga |
 
 As telas do Soren ficam no site da Soren (Soren-Team/site, `/[locale]/app`, ADR-0023), que fala com esta API pelo servidor (`SOREN_API_URL`). Os testes de integração da API e dos workers rodam contra a stack local (`supabase start`) com `INTEGRATION_DB_URL`.

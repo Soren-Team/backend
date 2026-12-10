@@ -76,7 +76,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
       # Storage entra a partir do ticket #11 (Importação manual).
       - run: supabase start -x realtime,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
-      # O broker do Railway (ADR-0024): a mesma versão do .railway/railway.ts.
+      # The broker of the backend (ADR-0024): the same version as in the Dokploy compose.
       - name: RabbitMQ
         run: |
           # Usuário próprio: o `guest` só entra pelo loopback do contêiner.
