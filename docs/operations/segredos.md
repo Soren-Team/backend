@@ -4,10 +4,10 @@ The secrets live in the **environment variables of the service in Dokploy**, and
 reads only the ones `infrastructure/dokploy/docker-compose.yml` binds to it. No value goes to
 chat, a ticket or a log.
 
-**Regra geral:** adicione o valor novo na variável, publique uma nova revisão dos
-serviços que a leem (a mudança vale a partir do próximo deploy) e confirme no `/admin/health`
-e nos alertas antes de considerar a rotação concluída. Não há "desabilitar versão antiga": a
-variável passa a ter o valor novo para todo o projeto.
+**General rule:** add the new value to the variable, publish a new revision of the services that
+read it (the change applies from the next deploy on) and confirm in `/admin/health` and in the
+alerts before considering the rotation done. There is no "disable the old version": the variable
+holds the new value for every service.
 
 | Segredo | Quem lê | Rotação | Cuidado |
 |---|---|---|---|

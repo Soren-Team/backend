@@ -22,7 +22,9 @@ ticket. O fim do caminho GCP está registrado na
 - [ ] Gerar o domínio público da `api` (porta 8080) e apontar `SOREN_API_URL` do site para ele.
 - [ ] Conferir no log de cada worker `consumindo N filas do RabbitMQ` e, no do `scheduler`, os
       jobs a cada minuto. Fazer uma Importação de ponta a ponta.
-- [ ] Desligar o Dokploy: apagar o serviço Docker Compose do Soren e os domínios dele.
+- [ ] Turn off the old Railway backend: delete the nine services and the `rabbitmq-data` volume,
+      and only after the backend answers on Dokploy and the member approves (issue #130). Never
+      the other way round: the new platform is the one that has to stay.
 
 ## Serviços externos no GCP (continuam)
 
