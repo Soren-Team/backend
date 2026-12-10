@@ -150,6 +150,17 @@ export function looksPortugueseName(name) {
   return nameWords(name).some((word) => NAME_WORDS.has(word));
 }
 
+/** SQL literals: `'…'` (with `''` as the escape), `"…"` and `$$…$$`. */
+function maskLiterals(line) {
+  return line.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|\$\$[\s\S]*?\$\$/g, (match) => " ".repeat(match.length));
+}
+
+/** Strings only: a double-quoted name in SQL is an identifier and stays, so a
+ * DDL object called `"relatorios"` is still read. */
+function maskStrings(line) {
+  return line.replace(/'(?:[^']|'')*'|\$\$[\s\S]*?\$\$/g, (match) => " ".repeat(match.length));
+}
+
 /** The text a person reads or comments, per language. */
 export function textOf(line, ext = ".ts", commentsOnly = false) {
   const out = [];
@@ -157,8 +168,11 @@ export function textOf(line, ext = ".ts", commentsOnly = false) {
   if (commentsOnly) {
     // A migration's data: only the comments speak to the reader of the code.
     if (ext === ".sql") {
-      const dashes = line.indexOf("--");
-      if (dashes >= 0 && !/["']/.test(line.slice(0, dashes))) out.push(line.slice(dashes));
+      // A literal is not a comment and is not a comment boundary either: `'a--b'`
+      // is data, and `('x'); -- nota` still ends in a real comment. Blanking the
+      // literals keeps both cases, which dropping the line did not.
+      const dashes = maskLiterals(line).indexOf("--");
+      if (dashes >= 0) out.push(line.slice(dashes));
       for (const match of line.matchAll(/\/\*([\s\S]*?)\*\//g)) out.push(match[1]);
       return out.join(" ");
     }
@@ -176,7 +190,7 @@ export function textOf(line, ext = ".ts", commentsOnly = false) {
     for (const match of line.matchAll(/"""([\s\S]*?)"""|'''([\s\S]*?)'''/g)) out.push(match[1] ?? match[2] ?? "");
   }
   if (ext === ".sql") {
-    const dashes = line.indexOf("--");
+    const dashes = maskLiterals(line).indexOf("--");
     if (dashes >= 0) out.push(line.slice(dashes));
     for (const match of line.matchAll(/\/\*([\s\S]*?)\*\//g)) out.push(match[1]);
   }
@@ -211,6 +225,18 @@ export function ptWords(line, ext = ".ts", commentsOnly = false) {
   if (!text.trim()) return new Set();
   const words = stripHosts(text.replace(/https?:\/\/\S+/g, " ")).toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
   return new Set(words.filter((word) => ACCENT.test(word) || STRONG.has(word) || WEAK.has(word) || NAME_WORDS.has(word)));
+}
+
+/** The database object a SQL statement declares: `create table soren.relatorios`
+ * gives `soren.relatorios`. The rule is about code, so a table, a view, a
+ * function, a schema, a type, an index, a sequence, a trigger or a policy named
+ * in Portuguese fails like a Python function would. A name inside a string, as in
+ * dynamic SQL, is data and is not read. */
+export function declaredObject(line) {
+  const match = /\bcreate\s+(?:or\s+replace\s+)?(?:unique\s+)?(?:table|view|materialized\s+view|function|procedure|schema|type|domain|sequence|index|trigger|policy|extension)\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?([A-Za-z_][A-Za-z0-9_.$"]*)/i.exec(maskStrings(line));
+  if (!match) return null;
+  const name = match[1].replace(/"/g, "").replace(/[.;]+$/, "");
+  return name || null;
 }
 
 /** The identifier a line declares, if any: `def name`, `const name`, `class Name`. */
@@ -349,6 +375,13 @@ function main() {
     if (declared && !entry.text.includes("english-ok") && looksPortugueseName(declared)) {
       offending.push({ path: entry.path, line: entry.line, text: `Portuguese identifier: ${declared}` });
       continue;
+    }
+    if (ext === ".sql") {
+      const object = declaredObject(entry.text);
+      if (object && !entry.text.includes("english-ok") && looksPortugueseName(object)) {
+        offending.push({ path: entry.path, line: entry.line, text: `Portuguese object name: ${object}` });
+        continue;
+      }
     }
     if (!looksPortuguese(entry.text, ext, dataFile(entry.path))) continue;
     // Rewriting an old Portuguese line is not new Portuguese: a schema rename
