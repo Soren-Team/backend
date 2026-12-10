@@ -1848,8 +1848,10 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-jsonschema" },
+    { name = "types-pyyaml" },
     { name = "types-regex" },
 ]
 
@@ -1866,8 +1868,10 @@ dev = [
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-asyncio", specifier = ">=1.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = "==0.17.3" },
     { name = "types-jsonschema", specifier = ">=4.25" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
     { name = "types-regex", specifier = ">=2024.11.6,<2026.10" },
 ]
 
@@ -2360,6 +2364,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/29/d2/1f742605f5a6d39f993134885b8de41c98af606871d3ebddaf3e776bd1eb/types_jsonschema-4.26.0.20261006.tar.gz", hash = "sha256:3eb7db61b6819d40addfdaac7173e749071a7d4a9a4394f0c844598ec84b2500", size = 16843, upload-time = "2026-10-06T08:16:07.318Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8b/a0/4f2e3c0dc3d5cad958006f2e0307065cc8fe4fbf0393ff0b69d55ee9bbe5/types_jsonschema-4.26.0.20261006-py3-none-any.whl", hash = "sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec", size = 16113, upload-time = "2026-10-06T08:16:06.355Z" },
+]
+
+[[package]]
+name = "types-pyyaml"
+version = "6.0.12.20261206"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/31/dd/e2571f7849bb0c7f9ce9f0808cce71474d88a270d9144096acb060102c11/types_pyyaml-6.0.12.20261206.tar.gz", hash = "sha256:1acf26554738b7149f32e6ee4337cbee0ac2223d385f8369fdfb0c2c6b70a44e", size = 19114, upload-time = "2026-12-06T09:35:27.316Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fe/99/a59d343930592abb2e520c22d5c4538e71f62772cfe0f94b8d9061ffed9d/types_pyyaml-6.0.12.20261206-py3-none-any.whl", hash = "sha256:ff9edf01ca2e513a10bfee745e6be045dc4e835491ecb4b2c55b583bfc6675a6", size = 21375, upload-time = "2026-12-06T09:35:26.401Z" },
 ]
 
 [[package]]

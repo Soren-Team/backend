@@ -27,6 +27,19 @@ jobs:
       - run: pnpm format:check
       - run: pnpm turbo run lint typecheck test
 
+  dokploy:
+    name: Dokploy (compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate the backend compose
+        run: |
+          # The ${NAME:?...} guards are about a real deploy: here only the structure matters, so
+          # every name from the example gets a placeholder value.
+          sed -e 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1=ci/' infrastructure/dokploy/.env.example \
+            | grep -v '^#' > .env.ci
+          docker compose -f infrastructure/dokploy/docker-compose.yml --env-file .env.ci config --quiet
+
   python:
     name: Python (ruff, mypy, pytest)
     runs-on: ubuntu-latest

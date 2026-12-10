@@ -1,0 +1,211 @@
+# Soren backend on a Dokploy VPS (ADR-0031). The site stays on Railway.
+#
+# The whole backend: the API, one service per worker that consumes a topic, the scheduler and
+# RabbitMQ with a named volume. Only the API gets a domain (Dokploy > Domains, container port
+# 8080). RabbitMQ, the workers and the scheduler publish no port.
+#
+# Variables: the Dokploy Environment tab writes them to a .env file next to this one, and Dokploy
+# does not inject them into the containers by itself, so every value below comes through ${...}.
+# Names only: infrastructure/dokploy/.env.example.
+#
+# Checked by tests/operations/test_dokploy.py and by `docker compose config` in CI.
+
+# The image is python:3.12-slim, which has no curl: the probe is Python itself, and it fails on
+# anything but 200 (a worker without its queues answers 503).
+x-healthcheck: &healthcheck
+  test:
+    - CMD
+    - python
+    - -c
+    - 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=5)'
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 90s
+
+# The JSON log driver, capped so a noisy worker cannot fill the VPS disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-base: &base
+  restart: unless-stopped
+  logging: *logging
+
+x-build: &build
+  context: ../..
+  dockerfile: infrastructure/docker/python.Dockerfile
+
+# Every worker runs the same image with a different WORKER_NAME; only the diagnosis worker needs
+# the PDF libraries of the technical Report (WeasyPrint), so it builds its own image tag.
+x-worker-build: &worker-build
+  <<: *build
+  args:
+    PACKAGE: soren-worker
+    APP: soren_worker.main:app
+
+x-worker-env: &worker-env
+  PORT: "8080"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  OTEL_ENABLED: "false"
+  GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
+  AMQP_URL: amqp://soren:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}@rabbitmq:5672
+  SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+  SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL}
+  # Connections kept open per process, the same 5 the backend used before: 6 workers plus the API
+  # make 35 clients of the Supavisor, inside the Soren share (docs/operations/capacity.md).
+  DB_POOL_SIZE: "5"
+
+x-worker: &worker
+  <<: *base
+  build: *worker-build
+  image: soren-worker:dokploy
+  healthcheck: *healthcheck
+  environment:
+    <<: *worker-env
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+
+services:
+  rabbitmq:
+    <<: *base
+    image: rabbitmq:4.1-alpine
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    environment:
+      RABBITMQ_DEFAULT_USER: soren
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+      # The node name is part of the data path: fixed, the volume serves every deploy.
+      RABBITMQ_NODENAME: rabbit@localhost
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    expose:
+      - "5672"
+
+  api:
+    <<: *base
+    build:
+      <<: *build
+      args:
+        PACKAGE: soren-api
+        APP: soren_api.main:app
+    image: soren-api:dokploy
+    healthcheck: *healthcheck
+    environment:
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_ENABLED: "false"
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL}
+      SUPABASE_JWT_ISSUER: ${SUPABASE_URL:?set SUPABASE_URL}/auth/v1
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY}
+      APP_URL: ${APP_URL:?set APP_URL}
+      SOREN_PUBLIC_API_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      HMAC_MASTER_KEY: ${HMAC_MASTER_KEY:?set HMAC_MASTER_KEY}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      SOREN_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      SOREN_ATLASSIAN_CLIENT_ID: ${ATLASSIAN_CLIENT_ID:-}
+      SOREN_ATLASSIAN_CLIENT_SECRET: ${ATLASSIAN_CLIENT_SECRET:-}
+      SOREN_ATLASSIAN_REDIRECT_URI: ${APP_URL:?set APP_URL}/app/tickets/jira
+      SOREN_AGENT_CA_KEY: ${AGENT_CA_KEY:-}
+      SOREN_AGENT_CA_CERT: ${AGENT_CA_CERT:-}
+      # Traefik is the only proxy in front of the API. Set 2 if another one is added (Cloudflare,
+      # for instance), or the audit records the proxy address instead of the client address.
+      SOREN_TRUSTED_PROXY_HOPS: "1"
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      DB_POOL_SIZE: "5"
+    expose:
+      - "8080"
+
+  worker-ingestion:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      WORKER_NAME: ingestion
+      HMAC_MASTER_KEY: ${HMAC_MASTER_KEY:?set HMAC_MASTER_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+
+  worker-correlation:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      WORKER_NAME: correlation
+
+  worker-diagnosis:
+    <<: *worker
+    build:
+      <<: *worker-build
+      args:
+        PACKAGE: soren-worker
+        APP: soren_worker.main:app
+        SYSTEM_PACKAGES: libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+    # Its own tag: the same tag as the other workers would be overwritten by whichever builds
+    # last, and only this one has the PDF libraries.
+    image: soren-worker-diagnosis:dokploy
+    environment:
+      <<: *worker-env
+      WORKER_NAME: diagnosis
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SOREN_LLM_ROUTING: ${LLM_ROUTING:-}
+      SOREN_LLM_PRICES: ${LLM_PRICES:-}
+
+  worker-connectors:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      WORKER_NAME: connectors
+
+  worker-notifier:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      WORKER_NAME: notifier
+      APP_URL: ${APP_URL:?set APP_URL}
+      SOREN_PUBLIC_API_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SOREN_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      SOREN_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      SOREN_ATLASSIAN_CLIENT_ID: ${ATLASSIAN_CLIENT_ID:-}
+      SOREN_ATLASSIAN_CLIENT_SECRET: ${ATLASSIAN_CLIENT_SECRET:-}
+      # SSO (#48): without both the SAML connection stays `pending_platform`.
+      SUPABASE_ACCESS_TOKEN: ${SUPABASE_ACCESS_TOKEN:-}
+      SUPABASE_PROJECT_REF: ${SUPABASE_PROJECT_REF:-}
+
+  worker-relay:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      WORKER_NAME: relay
+
+  # The scheduler jobs, every minute. It has no HTTP port, so there is no healthcheck to probe:
+  # its health shows in the log, one line per job (`docs/operations/dokploy.md`).
+  scheduler:
+    <<: *base
+    build: *worker-build
+    image: soren-worker:dokploy
+    command: ["python", "-m", "soren_worker.scheduler"]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # The service name of each worker on the compose network.
+      SOREN_WORKER_URL: http://worker-{worker}:8080
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-data:
