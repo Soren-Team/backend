@@ -1,11 +1,11 @@
 # Alerta: API com 5xx acima de 1%
 
-**Disparo:** mais de 1% das respostas do serviço `api` em 5xx por 5 min (métricas do serviço no
-Railway).
+**Trigger:** more than 1% of the responses of the `api` service in 5xx for 5 min (the source of
+that metric still depends on the observability decision, #34).
 
-1. **Deploy recente?** Compare o início do alerta com a última revisão do serviço `api` no
-   Railway. Se coincidir, volte a revisão anterior pelo painel do Railway (Redeploy de um commit
-   anterior).
+1. **Recent deploy?** Compare the start of the alert with the last deploy of the `api` service
+   on Dokploy. If they match, [go back to the previous commit](../dokploy.md#roll-back) and
+   publish again.
 2. **Banco:** `503 auth_unavailable` ou erros de conexão nos logs indicam Supabase ou Supavisor.
    Veja `db_connections` e a CPU do Supabase no dashboard (runbook [supabase-cpu](supabase-cpu.md)).
 3. **Rota específica:** filtre os logs por `severity>=ERROR`; cada entrada tem `request_id` e o

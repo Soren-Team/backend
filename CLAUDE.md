@@ -1,6 +1,6 @@
 # Soren
 
-SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabase (Postgres, Auth, Storage, Realtime, Vault) + FastAPI/workers no Railway; as telas ficam no site da Soren (Soren-Team/site, `/app`, mobile first; ADR-0023).
+SaaS B2B que diagnostica falhas de integrações (SAP, Salesforce, GCP). Supabase (Postgres, Auth, Storage, Realtime, Vault) + FastAPI/workers no Dokploy (VPS); as telas ficam no site da Soren (Soren-Team/site, `/app`, mobile first; ADR-0023).
 
 ## Antes de agir
 - **Vocabulário** (Organização, Execução, Incidente, Diagnóstico, Evidência…): [GLOSSARY.md](GLOSSARY.md). Use esses termos em código, UI e issues.

@@ -30,4 +30,14 @@ Em Authentication → Hooks, escolha o schema `soren` e a função `custom_acces
 Templates de e-mail, política de senha e TOTP são do projeto. As URLs do Soren ficam na lista de
 redirecionamento, com curinga: `https://soren.dev/auth/callback**`.
 
-Computação no Railway: [railway.md](railway.md).
+## Where each part runs
+
+| Part | Where |
+|---|---|
+| Database, Auth, Storage, Realtime, Vault | the Supabase project `gllbvpxudusuluygmwvp`, region `sa-east-1` |
+| Backend: API, six workers, scheduler and RabbitMQ | a VPS with Dokploy, at Hostinger, in Brazil ([dokploy.md](dokploy.md)) |
+| Site | Railway, project `Soren` ([railway.md](railway.md)) |
+
+The backend and the database are in the same region, so a query does not cross the continent
+([ADR-0031](../adr/0031-backend-on-dokploy-and-site-on-railway.md)). Production will be a separate
+Supabase project, not created yet.

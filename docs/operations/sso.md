@@ -3,7 +3,7 @@
 O SSO de uma Organização só fica ativo depois que a plataforma registra o provedor SAML no Supabase Auth do projeto ([ADR-0021](../adr/0021-sso-saml-pelo-supabase-auth.md)).
 
 1. Confirmar que o projeto está no plano Pro (o SAML do Supabase Auth exige) e ligar o SAML em Authentication → Providers → SAML 2.0.
-2. Gerar um token pessoal da Management API (Account → Access Tokens) com acesso só a esse projeto e gravá-lo na variável compartilhada `SUPABASE_ACCESS_TOKEN` do Railway. `SUPABASE_PROJECT_REF` é o ref do projeto.
+2. Gerar um token pessoal da Management API (Account → Access Tokens) com acesso só a esse projeto e gravá-lo na variável `SUPABASE_ACCESS_TOKEN` do Dokploy. `SUPABASE_PROJECT_REF` é o ref do projeto.
 3. Com o token, cada `PUT /api/v1/sso` ou domínio verificado gera um `sso.sync`, e o `notifier` cria ou atualiza o provedor. A conexão passa a `active`, ou a `error` com o motivo em `last_error`.
 4. Conexões que ficaram `pending_platform` antes do token: reenvie com `insert into soren.outbox_messages (tenant_id, topic, payload) select tenant_id, 'sso.sync', jsonb_build_object('connection_id', id) from soren.sso_connections where status = 'pending_platform';`.
 

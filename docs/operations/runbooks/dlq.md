@@ -5,8 +5,8 @@ DLQ depois de 5 entregas recusadas pelo worker.
 
 1. Ache o tópico no alerta e o worker que o consome (`workers/relay/src/soren_relay/topics.py`,
    `TOPICS`).
-2. Logs do worker no horário (Railway, filtrando por `topic` e `severity>=ERROR`). Os logs trazem
-   só ids (`message_id`, `tenant_id`), nunca o payload.
+2. Worker logs at that time (Dokploy, in Logs, filtering by `topic` and `severity>=ERROR`). The
+   logs carry only ids (`message_id`, `tenant_id`), never the payload.
 3. Abra o trace da mensagem: o log tem `logging.googleapis.com/trace`, e o span
    `consume <tópico>` mostra onde falhou.
 4. **Erro de código ou de dado:** corrija, publique e reprocesse. Pegue a mensagem da fila

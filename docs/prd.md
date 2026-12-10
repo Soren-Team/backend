@@ -8,7 +8,8 @@ O vocabulário segue o [GLOSSARY.md](../GLOSSARY.md).
 |---|---|
 | Modelo comercial | SaaS B2B multi-tenant |
 | Dados e identidade | **Supabase** (Postgres, Auth, Storage, Realtime, Vault), região São Paulo |
-| Computação | Railway (US East) + RabbitMQ |
+| Compute | VPS with Dokploy, in Brazil, with RabbitMQ |
+| Site | Railway |
 | Backend | Python 3.12 + FastAPI (API e workers) |
 | Frontend | Next.js (App Router) + TypeScript · kit CSS do mockup ([ADR-0010](adr/0010-kit-css-do-mockup-e-dados-no-servidor.md)) · PWA · **mobile first** |
 | Diagnóstico | Regras + RAG (pgvector) + LLM (Claude por padrão, Vertex Gemini como alternativa) |
@@ -49,9 +50,9 @@ A avaliação inclui casos sem causa identificável, nos quais o sistema precisa
                 │ JWT Supabase              │ JWT
         ┌───────▼────────┐          ┌───────▼─────────┐
         │ FastAPI        │──outbox─▶│ RabbitMQ        │
-        │ Railway /api/v1│          └───────┬─────────┘
+        │ Dokploy /api/v1│          └───────┬─────────┘
         └───────┬────────┘          ┌───────▼─────────────────────────┐
-                │                   │ Workers (Railway): ingestion ·  │
+                │                   │ Workers (Dokploy): ingestion ·  │
                 │                   │ correlation · diagnosis ·       │
                 │                   │ connectors · retention          │
                 │                   └───────┬─────────────────────────┘
@@ -66,7 +67,8 @@ A avaliação inclui casos sem causa identificável, nos quais o sistema precisa
 |---|---|---|
 | Forma | Monólito modular + workers | [0002](adr/0002-monolito-modular-e-workers.md) |
 | Banco, Auth, Storage, Realtime | Supabase | [0001](adr/0001-supabase-como-plataforma-de-dados.md) |
-| Hospedagem da computação | Railway | [0024](adr/0024-railway-com-rabbitmq.md) |
+| Compute hosting | VPS with Dokploy | [0031](adr/0031-backend-on-dokploy-and-site-on-railway.md) |
+| Site hosting | Railway | [0031](adr/0031-backend-on-dokploy-and-site-on-railway.md) |
 | Fila | RabbitMQ + tabela outbox no Postgres | [0024](adr/0024-railway-com-rabbitmq.md) |
 | Vetores | pgvector (Supabase) | — |
 | Isolamento | RLS + FKs compostas + tenant vindo do JWT | [0004](adr/0004-isolamento-multi-tenant-rls-e-fks-compostas.md) |
@@ -74,9 +76,9 @@ A avaliação inclui casos sem causa identificável, nos quais o sistema precisa
 | Credenciais de conectores | Supabase Vault | [0006](adr/0006-vault-para-credenciais-de-conectores.md) |
 | IA | Núcleo determinístico + LLM assistivo | [0003](adr/0003-ia-assistiva-sobre-nucleo-deterministico.md), [0007](adr/0007-llm-provider-plugavel.md) |
 | Observabilidade | OpenTelemetry; destino a definir (#34) | [0027](adr/0027-fim-do-caminho-gcp.md) |
-| Infraestrutura | Railway (IaC `.railway/railway.ts`) + Supabase CLI (migrações) | [0027](adr/0027-fim-do-caminho-gcp.md) |
+| Infrastructure | Dokploy compose, Railway for the site and the Supabase CLI for the migrations | [0031](adr/0031-backend-on-dokploy-and-site-on-railway.md) |
 
-Residência de dados: Supabase `sa-east-1`; a computação roda no Railway (US East), e o Vertex AI continua em `southamerica-east1` como subprocessador. Isso não garante, sozinho, residência integral. Backups, telemetria e o provedor de LLM são subprocessadores e precisam constar no contrato e no RIPD.
+Data residency: the database and the backend are in Brazil (`sa-east-1` on Supabase, and the Dokploy VPS), while the site runs on Railway, which has no region in South America. Vertex AI stays in `southamerica-east1` as a subprocessor. None of this guarantees full residency on its own: backups, telemetry and the LLM provider are subprocessors and have to appear in the contract and in the RIPD.
 
 ## 3. Módulos funcionais
 
@@ -220,7 +222,7 @@ O backlog detalhado está em [`docs/backlog/`](backlog/).
 
 ## 12. Custos
 
-Os custos se dividem em: Supabase (plano, compute add-on, armazenamento, egress, PITR), Railway, RabbitMQ, LLM (tokens) e rede. Selecionar Evidências antes da inferência, usar cache e impor Cotas por tenant são obrigatórios.
+Costs split into: Supabase (plan, compute add-on, storage, egress, PITR), the Dokploy VPS, which already carries RabbitMQ, Railway for the site, the LLM tokens and the network. Selecting the Evidence before the inference, caching and per-tenant Quotas are mandatory.
 **Premissa de capacidade:** 100 mil eventos/dia e 1.000 diagnósticos/mês, validada por teste de carga.
 
 ## 13. Checklist de liberação do MVP

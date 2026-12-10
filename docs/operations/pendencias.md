@@ -1,15 +1,15 @@
 # O que falta configurar no ambiente real
 
-Tudo foi validado na stack local e no CI. A configuração do Railway e do Supabase hospedado
+Tudo foi validado na stack local e no CI. A configuração do Dokploy e do Supabase hospedado
 (`gllbvpxudusuluygmwvp`) fica para uma sessão no fim, com o responsável. Esta lista cresce a cada
 ticket. O fim do caminho GCP está registrado na
 [ADR-0027](../adr/0027-fim-do-caminho-gcp.md).
 
-## Railway
+## Dokploy
 
-- [ ] Criar o projeto no Railway, as variáveis compartilhadas e aplicar o `.railway/railway.ts`
-      ([railway.md](railway.md)).
-- [ ] Variáveis compartilhadas no Railway (no lugar do antigo Secret Manager):
+- [ ] Create the service in Dokploy, fill the variables and deploy the compose
+      ([dokploy.md](dokploy.md)).
+- [ ] Environment variables in Dokploy, in place of the old Secret Manager:
   - `SUPABASE_DB_URL`;
   - `HMAC_MASTER_KEY`: 32+ bytes aleatórios, que nunca mudam depois do primeiro Evento, porque
     mudar quebra a busca por Referência;
@@ -22,7 +22,9 @@ ticket. O fim do caminho GCP está registrado na
 - [ ] Gerar o domínio público da `api` (porta 8080) e apontar `SOREN_API_URL` do site para ele.
 - [ ] Conferir no log de cada worker `consumindo N filas do RabbitMQ` e, no do `scheduler`, os
       jobs a cada minuto. Fazer uma Importação de ponta a ponta.
-- [ ] Desligar o Dokploy: apagar o serviço Docker Compose do Soren e os domínios dele.
+- [ ] Turn off the old Railway backend: delete the nine services and the `rabbitmq-data` volume,
+      and only after the backend answers on Dokploy and the member approves (issue #130). Never
+      the other way round: the new platform is the one that has to stay.
 
 ## Serviços externos no GCP (continuam)
 
@@ -76,7 +78,7 @@ ticket. O fim do caminho GCP está registrado na
       rodar as variantes de [avaliacao.md](avaliacao.md#modelos-menores-e-roteamento-47) no dataset
       rotulado, por perfil (`standard` e `br_region`), publicar a tabela do `compare` com a
       recomendação e, se alguma passar no critério (custo ≥ 30% menor, perda ≤ 2 p.p.), mudar
-      `LLM_ROUTING` no Railway.
+      `LLM_ROUTING` no Dokploy.
 - [ ] Correlação entre sistemas e enriquecimento (#40): com o piloto, montar o Mapa do fluxo real
       (campos de cada sistema e transformações) e conferir na Timeline as raias numa Execução;
       criar o Conector OData do S/4 (ou ECC pelo gateway/BTP) com usuário técnico só de leitura em
@@ -100,7 +102,7 @@ ticket. O fim do caminho GCP está registrado na
 - [ ] SAP (#38): conferir os presets de importação com exportações reais da SM58, SLG1 e WE02 do
       cliente (os nomes de coluna variam por idioma e layout de ALV); testar o conector do
       Integration Suite numa subconta BTP (service key do plano `api` com `MonitoringDataRead`).
-- [ ] Relatório técnico (#32): conferir o PDF gerado no Railway (fontes e acentos, imagem com
+- [ ] Relatório técnico (#32): conferir o PDF gerado no Dokploy (fontes e acentos, imagem com
       `SYSTEM_PACKAGES`); `APP_URL` da API e do `notifier` apontando para a origem do site
       (ADR-0023: o link compartilhável usa `{APP_URL}/app/shared#…`, e os alertas, webhooks e
       chamados, `{APP_URL}/app/incidents/<id>`); o bucket `soren-reports` é criado pela
@@ -110,9 +112,9 @@ ticket. O fim do caminho GCP está registrado na
       o Conector GCP, importar os 100+ incidentes e dar o treinamento ([roteiro](../pilot/README.md));
       aplicar o SUS e preencher `docs/pilot/report.md` com `scripts/pilot_report.py`.
 - [ ] Observabilidade (#34): preencher `alert_emails` e `oncall_webhook_url` (canal de plantão)
-      nas variáveis do Railway; conferir o primeiro trace de ponta a ponta via OTel e a CPU do
+      nas variáveis do Dokploy; conferir o primeiro trace de ponta a ponta via OTel e a CPU do
       Supabase no dashboard (Metrics API com a chave de serviço do projeto);
-      disparar um alerta de teste por canal. A decisão entre a observabilidade do Railway e um OTel
+      disparar um alerta de teste por canal. A decisão entre a observabilidade do Dokploy e um OTel
       externo, e o destino das métricas de plataforma, são a pendência da ADR-0027.
 - [ ] Carga e backup (#33): rodar `make load:*` em staging e preencher a tabela de Resultados de
       `capacity.md` (um ticket por meta não atingida); habilitar o PITR no projeto (add-on) e fazer
