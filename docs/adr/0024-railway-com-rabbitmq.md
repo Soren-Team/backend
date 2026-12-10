@@ -1,5 +1,10 @@
 # Railway com RabbitMQ no lugar do Dokploy
 
+> **Superseded by [ADR-0031](0031-backend-on-dokploy-and-site-on-railway.md).** The backend is
+> back on a Dokploy VPS, now with this RabbitMQ: what this ADR says about the broker, the outbox,
+> the queues, the retries and the DLQ still holds, and only the site stays on Railway. The
+> `.railway/railway.ts` file it describes is removed in a later change.
+
 O ambiente passa do Dokploy para o Railway, descrito em `.railway/railway.ts` (Infrastructure as
 Code do Railway). O Pub/Sub dá lugar a um RabbitMQ com volume na rede privada do projeto. Com a
 [ADR-0027](0027-fim-do-caminho-gcp.md), o Railway passa a ser a **única** infraestrutura: o

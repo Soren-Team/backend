@@ -16,7 +16,7 @@ Exigem `Authorization: Bearer <JWT do Supabase Auth>` e Organização ativa. Tod
   "from": "2026-11-02T00:00:00Z", "to": "2026-11-02T23:59:59Z", "cursor": "…", "limit": 50 }
 ```
 
-- **Por que POST:** o termo pode ser um número de pedido. Na URL de um GET ele iria para os logs do Railway e do balanceador; no corpo, não.
+- **Por que POST:** o termo pode ser um número de pedido. Na URL de um GET ele iria para os logs do Dokploy e do balanceador; no corpo, não.
 - `q` acha a Execução por `execution_id`, `trace_id`, id da Execução ou **Referência de negócio**. A Referência vira `hmac:` com a chave da Organização (HKDF da `HMAC_MASTER_KEY`) no servidor, como na ingestão: o número digitado nunca chega ao banco nem aos logs. Sem `HMAC_MASTER_KEY`, a busca fica só nos ids técnicos.
 - `from`/`to` filtram Execuções que tocam o intervalo. `next_cursor` traz a próxima página; cursor inválido responde `422 invalid_cursor`.
 - Execuções fundidas em outra (correlação, ADR-0012) não aparecem na lista; o detalhe de uma delas mostra a sobrevivente.

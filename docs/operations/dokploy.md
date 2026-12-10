@@ -1,7 +1,7 @@
 # Backend on Dokploy
 
 The backend runs on a VPS with Dokploy, on Hostinger, in the same Brazilian region as the
-database ([#130](https://github.com/Soren-Team/backend/issues/130)).
+database ([ADR-0031](../adr/0031-backend-on-dokploy-and-site-on-railway.md)).
 The site stays on Railway ([railway.md](railway.md)) and the database is the Supabase dev/QA
 project ([environments.md](environments.md)).
 
@@ -72,9 +72,9 @@ required stop the deploy when absent (`${NAME:?...}` in the compose).
 | `SMTP_URL`, `MAIL_FROM` | the e-mail provider (#134) | api, diagnosis and notifier |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Anthropic and Voyage. Without them the Diagnosis runs on the Rules and the Base answers by text | diagnosis (Voyage also on the api) |
 | `LLM_ROUTING`, `LLM_PRICES` | optional JSON ([ADR-0020](../adr/0020-roteamento-de-modelo-e-sem-fine-tuning.md)) | diagnosis |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | push keys ([alerts.md](alerts.md)) | api (public) and notifier (private) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | push keys ([alertas.md](alertas.md)) | api (public) and notifier (private) |
 | `ATLASSIAN_CLIENT_ID`, `ATLASSIAN_CLIENT_SECRET` | Jira OAuth app ([itsm.md](itsm.md)); callback `<APP_URL>/app/tickets/jira` | api and notifier |
-| `AGENT_CA_KEY`, `AGENT_CA_CERT` | the agent mTLS CA ([agent.md](agent.md)) | api |
+| `AGENT_CA_KEY`, `AGENT_CA_CERT` | the agent mTLS CA ([agente.md](agente.md)) | api |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` | SSO ([sso.md](sso.md)) | notifier |
 | `GCP_PROJECT_ID` | GCP Logging and Vertex AI, still external services | diagnosis (and the api log exporter) |
 | `LOG_LEVEL`, `RATE_LIMIT_PER_MINUTE` | defaults `INFO` and `120` | api and workers |

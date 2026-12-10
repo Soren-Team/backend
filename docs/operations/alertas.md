@@ -27,7 +27,7 @@ uv run python -c "from py_vapid import Vapid02; v = Vapid02(); v.generate_keys()
   print('pública:', base64.urlsafe_b64encode(v.public_key.public_bytes(s.Encoding.X962, s.PublicFormat.UncompressedPoint)).decode().rstrip('='))"
 ```
 
-A privada vai para a variável compartilhada `VAPID_PRIVATE_KEY` do Railway, em PEM como sai daqui (o `notifier` também aceita DER em base64); a pública, para `VAPID_PUBLIC_KEY`. Trocar as chaves invalida as assinaturas existentes: cada Usuário ativa o push de novo.
+A privada vai para a variável `VAPID_PRIVATE_KEY` do Dokploy, em PEM como sai daqui (o `notifier` também aceita DER em base64); a pública, para `VAPID_PUBLIC_KEY`. Trocar as chaves invalida as assinaturas existentes: cada Usuário ativa o push de novo.
 
 ## Conteúdo
 

@@ -169,7 +169,7 @@ Config:
   - nanossegundos truncados em microssegundos.
 - **Teste de conexão sem `logging.viewer`:** a mensagem diz qual permissão falta (`logging.logEntries.list`), em qual Service Account e em qual projeto. Com a API do Logging desativada, a mensagem diz isso, e não manda conceder papel.
 - **Prévia:** o teste antes de salvar (`POST /connectors/test`, usado pelo assistente) lê uma página (até 1.000 entradas) da última hora com os filtros e diz quantas atendem ("48 registros na última hora…", ou "Mais de 1.000…"). O teste de um Conector salvo lê uma entrada só: prova o acesso sem gastar a cota do cliente.
-- **Testes:** `SOREN_GCP_OAUTH_URL` e `SOREN_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O `railway.ts` não as define.
+- **Testes:** `SOREN_GCP_OAUTH_URL` e `SOREN_GCP_LOGGING_URL` apontam o conector para um GCP falso (o E2E do antigo `apps/web` usava `fake-gcp.mjs`). Só aceitam endereço de loopback: num ambiente real, uma delas esquecida derruba o Conector em vez de mandar o JWT assinado e os tokens dos clientes para outro host. O `docker-compose.yml` do Dokploy não as define.
 - O enriquecimento com o Cloud Trace (opcional no ticket) fica para depois.
 
 ## Tela (ticket #16)

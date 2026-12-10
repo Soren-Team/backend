@@ -20,25 +20,25 @@ Premissa do PRD §12: **100 mil Eventos por dia** e **1.000 Diagnósticos por m�
 
 ### Conexões
 
-O `soren_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o Railway usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. Sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
+O `soren_db` usa `NullPool` por padrão (ADR-0009): o pool é o do Supavisor, em modo transação. Com `DB_POOL_SIZE` (o compose usa 5), cada processo guarda essa quantidade de conexões de cliente o tempo todo; os picos abrem extras, como no `NullPool`. Sem a variável, no pior caso cada requisição em curso abre uma conexão de cliente:
 
 ```text
 clientes = api_max_instances × api_concurrency + Σ(max_instances de cada worker) × worker_concurrency
          = 4 × 40 + (5 × 3 + 1) × 8 = 288  ≤  supavisor_client_budget (300)
 ```
 
-O projeto Supabase é próprio do Soren: o dimensionamento respeita o orçamento de clientes do Supavisor (`supavisor_client_budget`). Subir serviços ou concorrência no Railway sem aumentar o orçamento pode estourar o Supavisor; o dimensionamento abaixo respeita essa conta.
+O projeto Supabase é próprio do Soren: o dimensionamento respeita o orçamento de clientes do Supavisor (`supavisor_client_budget`). Subir serviços ou concorrência no Dokploy sem aumentar o orçamento pode estourar o Supavisor; o dimensionamento abaixo respeita essa conta.
 
 O `pool_size` do Supavisor (conexões reais no Postgres) é configurado no painel do projeto. Para o Soren, o que pesa são as transações curtas (o worker de ingestão grava um lote por transação, e a API faz uma por requisição). Com transações de ~20 ms, 15 conexões reais atendem centenas de clientes.
 
-### Serviços no Railway
+### Serviços no Dokploy
 
 | Serviço | Concorrência | Máx. instâncias | Por quê |
 |---|---|---|---|
 | API | 40 | 4 | 50 Usuários a ~1 requisição/s cabem em 2 instâncias; 4 deixam folga para o pico de ingestão (1 lote/s por Integração) |
 | Workers (cada) | 8 | 3 | consumo do RabbitMQ com ack até 600 s; a ingestão de um lote de 200 Eventos leva centenas de ms |
 
-Os valores são a concorrência e as réplicas de cada serviço no Railway. O `notifier` (#41) tem réplica fixa de 1: volume baixo e a deduplicação serializa por assunto. Os resultados da carga calibram os números.
+Os valores são a concorrência e as réplicas de cada serviço no Dokploy. O `notifier` (#41) tem réplica fixa de 1: volume baixo e a deduplicação serializa por assunto. Os resultados da carga calibram os números.
 
 ### Compute do Supabase
 

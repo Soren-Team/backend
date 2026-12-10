@@ -3,7 +3,7 @@
 Ticket #34. A plataforma avisa quando ela própria falha, antes do cliente perceber. Com o fim do
 caminho GCP ([ADR-0027](../adr/0027-fim-do-caminho-gcp.md)), o tracing é OTel e pode exportar
 para qualquer backend; as métricas de plataforma ainda apontam para o Cloud Monitoring e ficam
-como pendência até a decisão entre a observabilidade do Railway e um OTel externo.
+como pendência até a decisão entre a observabilidade do Dokploy e um OTel externo.
 
 ## Traces de ponta a ponta
 
@@ -26,7 +26,7 @@ cliente ─traceparent─▶ API (span HTTP) ─soren.traceparent─▶ outbox (
 
 ## Logs
 
-JSON na saída padrão (`soren_observability.logs`), que o Railway coleta, com `severity`,
+JSON na saída padrão (`soren_observability.logs`), que o Dokploy coleta, com `severity`,
 `request_id`, `tenant_id`, `topic`, `message_id`, `worker` e a ligação ao trace
 (`logging.googleapis.com/trace`, com o `GCP_PROJECT_ID`). Só esses campos entram, nunca payload,
 e-mail ou Referência. O traceback perde os `[parameters: …]` do SQLAlchemy e o `DETAIL` do
@@ -43,7 +43,7 @@ Postgres, que trazem valores. O erro 500 da API e a falha de um worker ficam reg
 | conexões no Postgres | idem (`pg_stat_activity`) |
 | CPU e disco do Supabase | Metrics API do Supabase (`/customer/v1/privileged/metrics`), pela chave de serviço |
 | DLQ e mensagem mais antiga sem ack | RabbitMQ (filas `soren.dead.*`) |
-| taxa de erro e latência da API | métricas do serviço no Railway |
+| taxa de erro e latência da API | logs e trace da API: o Dokploy mede CPU, memória, disco e rede, não latência |
 
 O envio ao Cloud Monitoring (`MonitoringWriter`) é a pendência da ADR-0027: enquanto não houver
 destino fora do GCP, o job `/platform/metrics` fica fora do agendador local. O tempo por etapa de
@@ -75,5 +75,5 @@ mesmos números.
 `GET /admin/health` no `worker-relay`: as medidas de `platform_health()` e a última CPU e disco
 do Supabase, com os mesmos limites dos alertas (`limits.json`). Mostra `status` `ok` ou
 `degraded` e o runbook de cada medida fora do limite; medida sem dado conta como fora. O relay só
-atende na rede privada do Railway (nenhum domínio público). Os números são de todas as
+atende na rede privada do compose (nenhum domínio público). Os números são de todas as
 Organizações juntas, sem `tenant_id`.
