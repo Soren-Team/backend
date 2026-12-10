@@ -233,10 +233,16 @@ export function ptWords(line, ext = ".ts", commentsOnly = false) {
  * in Portuguese fails like a Python function would. A name inside a string, as in
  * dynamic SQL, is data and is not read. */
 export function declaredObject(line) {
-  const match = /\bcreate\s+(?:or\s+replace\s+)?(?:unique\s+)?(?:table|view|materialized\s+view|function|procedure|schema|type|domain|sequence|index|trigger|policy|extension)\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?([A-Za-z_][A-Za-z0-9_.$"]*)/i.exec(maskStrings(line));
+  // Comments are prose, not a statement: a comment that says "rename to x" is
+  // already read by the text check, not here.
+  const code = maskStrings(line).replace(/--.*$/, "").replace(/\/\*[\s\S]*?\*\//g, " ");
+  const name = /(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)(?:\.(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*))*/;
+  const match = new RegExp(
+    `\\bcreate\\s+(?:or\\s+replace\\s+)?(?:unique\\s+)?(?:table|view|materialized\\s+view|function|procedure|schema|type|domain|sequence|index|trigger|policy|extension)\\s+(?:concurrently\\s+)?(?:if\\s+not\\s+exists\\s+)?(${name.source})|\\brename\\s+to\\s+(${name.source})`,
+    "i",
+  ).exec(code);
   if (!match) return null;
-  const name = match[1].replace(/"/g, "").replace(/[.;]+$/, "");
-  return name || null;
+  return (match[1] ?? match[2]).replace(/"/g, "").replace(/[.;]+$/, "") || null;
 }
 
 /** The identifier a line declares, if any: `def name`, `const name`, `class Name`. */
