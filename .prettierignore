@@ -14,3 +14,5 @@ apps/api/tests/fixtures/
 workers/ingestion/tests/fixtures/
 # Submódulo Soren-Team/supabase (ADR-0022): o estilo é o daquele repositório.
 vendor/
+# Kept byte-identical to the site's copy (Soren-Team/site PR #89) for easy re-sync.
+scripts/check-english.mjs
