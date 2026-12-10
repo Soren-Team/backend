@@ -3,7 +3,7 @@
 | Tema | Documento |
 |---|---|
 | Ambientes, migrações no projeto Supabase do Soren e o hook de JWT | [environments.md](environments.md) |
-| Railway, que agora hospeda só o site: projeto e variáveis | [railway.md](railway.md) |
+| Railway, which now hosts only the site: project and variables | [railway.md](railway.md) |
 | Backend on Dokploy (VPS): compose, variables, domain, backups | [dokploy.md](dokploy.md) |
 | Rotação de segredos | [segredos.md](segredos.md) |
 | Observabilidade, alertas e `/admin/health` | [observabilidade.md](observabilidade.md) |

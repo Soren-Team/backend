@@ -43,7 +43,7 @@ Postgres, que trazem valores. O erro 500 da API e a falha de um worker ficam reg
 | conexões no Postgres | idem (`pg_stat_activity`) |
 | CPU e disco do Supabase | Metrics API do Supabase (`/customer/v1/privileged/metrics`), pela chave de serviço |
 | DLQ e mensagem mais antiga sem ack | RabbitMQ (filas `soren.dead.*`) |
-| taxa de erro e latência da API | logs e trace da API: o Dokploy mede CPU, memória, disco e rede, não latência |
+| error rate and latency of the API | API logs and trace: Dokploy measures CPU, memory, disk and network, not latency |
 
 O envio ao Cloud Monitoring (`MonitoringWriter`) é a pendência da ADR-0027: enquanto não houver
 destino fora do GCP, o job `/platform/metrics` fica fora do agendador local. O tempo por etapa de
