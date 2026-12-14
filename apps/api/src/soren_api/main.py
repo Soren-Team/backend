@@ -8,6 +8,7 @@ from soren_api.connectors import router as connectors
 from soren_api.core import errors, request_meta, telemetry
 from soren_api.correlation import router as correlation
 from soren_api.dashboard import router as dashboard
+from soren_api.demo_requests import router as demo_requests
 from soren_api.diagnoses import router as diagnoses
 from soren_api.executions import router as executions
 from soren_api.health import router as health
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     app.include_router(executions.router)
     app.include_router(incidents.router)
     app.include_router(dashboard.router)
+    app.include_router(demo_requests.router)
     app.include_router(knowledge.router)
     app.include_router(diagnoses.router)
     app.include_router(audit.router)

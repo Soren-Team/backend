@@ -1230,6 +1230,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/public/demo-requests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Demo Request */
+    post: operations["create_demo_request_api_v1_public_demo_requests_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/knowledge/documents": {
     parameters: {
       query?: never;
@@ -2491,6 +2508,44 @@ export interface components {
       delivered_at: string | null;
       /** Next Attempt At */
       next_attempt_at: string | null;
+    };
+    /** DemoRequestAccepted */
+    DemoRequestAccepted: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+    };
+    /** DemoRequestIn */
+    DemoRequestIn: {
+      /** Name */
+      name: string;
+      /** Email */
+      email: string;
+      /** Company */
+      company: string;
+      /** Role */
+      role: string;
+      /** Systems */
+      systems: ("sap" | "salesforce" | "google-cloud" | "other")[];
+      /** Phone */
+      phone?: string | null;
+      /** Message */
+      message?: string | null;
+      /**
+       * Consent
+       * @constant
+       */
+      consent: true;
+      /** Website */
+      website?: string | null;
+      /**
+       * Locale
+       * @default pt-BR
+       * @enum {string}
+       */
+      locale: "pt-BR" | "en";
     };
     /** DiagnosisDetail */
     DiagnosisDetail: {
@@ -7724,6 +7779,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Dashboard"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_demo_request_api_v1_public_demo_requests_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DemoRequestIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoRequestAccepted"];
         };
       };
       /** @description Validation Error */
