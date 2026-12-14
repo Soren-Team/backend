@@ -25,7 +25,7 @@ class SqlDemoRequestRepository:
             created = await connection.scalar(
                 text(
                     "select soren.create_demo_request("
-                    ":name, :email, :company, :role, :systems, :phone, :message, "
+                    ":name, :email, :company, :role, cast(:systems as text[]), :phone, :message, "
                     ":locale, :consent_version)"
                 ),
                 {
