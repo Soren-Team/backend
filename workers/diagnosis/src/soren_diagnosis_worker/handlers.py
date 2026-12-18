@@ -23,6 +23,7 @@ from soren_diagnosis_worker.notify import mailer_from_env, notify_threshold
 from soren_diagnosis_worker.platform_metrics import push_metrics
 from soren_diagnosis_worker.report import generate_report
 from soren_diagnosis_worker.retention import SupabaseStorage, run_retention
+from soren_diagnosis_worker.signals import evaluate_signals
 
 Handler = Callable[[Mapping[str, Any]], Awaitable[None]]
 
@@ -99,6 +100,13 @@ async def enrichment_expire() -> dict[str, int]:
         "resumed": await expire_enrichment(engine()),
         "local_purged": await purge_local_requests(engine()),
     }
+
+
+# A cada 5 min (agendador): a varredura de sinais abre, atualiza, recupera e reabre
+# incidentes de métrica (entrega 6).
+@router.post("/signals/evaluate")
+async def signals_evaluate() -> dict[str, int]:
+    return await evaluate_signals(engine())
 
 
 # Diário (agendador): o endpoint e a região efetivos de cada perfil de IA em uso (#45).

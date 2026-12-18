@@ -20,6 +20,7 @@ JOBS: list[tuple[str, str, str]] = [
     ("* * * * *", "correlation", "/close"),
     ("* * * * *", "notifier", "/alerts/scan"),
     ("*/5 * * * *", "diagnosis", "/enrichment/expire"),
+    ("*/5 * * * *", "diagnosis", "/signals/evaluate"),
     ("*/10 * * * *", "correlation", "/stats"),
     ("17 * * * *", "diagnosis", "/knowledge/reindex"),
     ("0 6 * * *", "diagnosis", "/retention/run"),

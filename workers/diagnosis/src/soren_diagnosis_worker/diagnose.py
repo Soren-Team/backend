@@ -37,7 +37,7 @@ from soren_diagnosis_engine.rules.catalog import RULES, RULESET_VERSION
 from soren_knowledge.store import previous_models, search
 from soren_knowledge.vectors import query_vectors
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from soren_diagnosis_worker.local_ai import local_provider
 
@@ -750,22 +750,45 @@ async def diagnose(
     return draft.status if published else "ignored"
 
 
+async def has_signal_origin(connection: AsyncConnection) -> bool:
+    """Whether `soren.incidents.origin` exists. The column lands with the delivery-6
+    migration (Supabase #197), which the test base does not apply yet; without the column
+    every incident came from executions, so the signal filter is not needed. This check
+    goes away when the migration reaches the baseline."""
+    found = await connection.scalar(
+        text(
+            "select 1 from information_schema.columns"
+            " where table_schema = 'soren' and table_name = 'incidents'"
+            " and column_name = 'origin'"
+        )
+    )
+    return found is not None
+
+
 async def open_automatic(engine: AsyncEngine, payload: Mapping[str, Any]) -> str | None:
     """`incident.opened`: com o automático ligado e o Incidente crítico, pede um Diagnóstico
-    híbrido. A chave é o próprio Incidente: reentregas não pedem outro."""
+    híbrido. A chave é o próprio Incidente: reentregas não pedem outro. Incidente de sinal
+    (`origin = 'signal'`) fica de fora nesta entrega (RF11): sem o dado de sinal para
+    explicar, um sinal crítico não pode pedir uma chamada paga de IA."""
     async with engine.begin() as connection:
         await platform_role(connection)
-        incident = (
-            await connection.execute(
-                text(
-                    "select i.id::text, i.tenant_id::text from soren.incidents i"
-                    " join soren.tenants t on t.id = i.tenant_id"
-                    " where i.id = cast(:i as uuid) and i.severity = 'critical'"
-                    " and t.auto_diagnose_critical for update of i"
-                ),
-                {"i": str(payload["incident_id"])},
+        # O filtro de origem só entra com a coluna `origin` no banco (Supabase #197).
+        critical = (
+            text(
+                "select i.id::text, i.tenant_id::text from soren.incidents i"
+                " join soren.tenants t on t.id = i.tenant_id"
+                " where i.id = cast(:i as uuid) and i.severity = 'critical'"
+                " and i.origin <> 'signal' and t.auto_diagnose_critical for update of i"
             )
-        ).first()
+            if await has_signal_origin(connection)
+            else text(
+                "select i.id::text, i.tenant_id::text from soren.incidents i"
+                " join soren.tenants t on t.id = i.tenant_id"
+                " where i.id = cast(:i as uuid) and i.severity = 'critical'"
+                " and t.auto_diagnose_critical for update of i"
+            )
+        )
+        incident = (await connection.execute(critical, {"i": str(payload["incident_id"])})).first()
         if incident is None:
             return None
         created = await connection.scalar(

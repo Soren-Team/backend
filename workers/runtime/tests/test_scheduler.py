@@ -22,6 +22,7 @@ def test_jobs_esperados() -> None:
         "/close",
         "/alerts/scan",
         "/enrichment/expire",
+        "/signals/evaluate",
         "/stats",
         "/knowledge/reindex",
         "/retention/run",
