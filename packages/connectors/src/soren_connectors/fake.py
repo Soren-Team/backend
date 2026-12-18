@@ -66,6 +66,19 @@ class FakeConnector:
             "execution_id": f"p{page}-{index}",
         }
 
+    def point(self, page: int, index: int) -> dict[str, Any]:
+        """A metric point for `soren.service_metrics` (delivery 4), when the config asks for
+        `points`: one per page, with a window per page so the unique key stays distinct."""
+        start = START + timedelta(minutes=5 * page, seconds=index)
+        return {
+            "app_type": "cloud_run",
+            "service": "fake",
+            "bucket_start": start.isoformat(),
+            "bucket_seconds": 300,
+            "source": "monitoring",
+            "request_count": 10 * page + index,
+        }
+
     async def collect(
         self, secret: Secret, config: Mapping[str, Any], checkpoint: Checkpoint | None
     ) -> AsyncIterator[Batch]:
@@ -79,5 +92,6 @@ class FakeConnector:
             if config.get("hang_seconds"):
                 await asyncio.sleep(float(config["hang_seconds"]))
             events = [self.event(page, index) for index in range(int(config.get("page_size", 1)))]
+            points = [self.point(page, index) for index in range(int(config.get("points", 0)))]
             reached = start if config.get("broken_pagination") else page
-            yield Batch(events, {"page": reached})
+            yield Batch(events, {"page": reached}, points=points)

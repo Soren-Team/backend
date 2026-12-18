@@ -9,10 +9,12 @@ Política de falhas: erro de autenticação pausa até ação humana; 3 falhas s
 import json
 import logging
 from collections.abc import Mapping
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from soren_connectors.base import Batch, Connector
+from soren_connectors.gcp.connector import SERVICE
 from soren_connectors.runtime import RetryPolicy, SyncResult, run_sync
 from soren_db import platform_role
 from sqlalchemy import text
@@ -84,9 +86,16 @@ async def claim(engine: AsyncEngine, connector_id: str) -> tuple[Mapping[str, An
 async def store_batch(
     engine: AsyncEngine, connector: Mapping[str, Any], sync_id: str, batch: Batch
 ) -> None:
-    """Lote, mensagem e Checkpoint numa transação: depois de uma queda, nada se perde e o que se
-    repetir a deduplicação da ingestão descarta."""
+    """Lote, mensagem, pontos de métrica e Checkpoint numa transação: depois de uma queda, nada
+    se perde e o que se repetir a deduplicação da ingestão descarta."""
     events = [{**event, "integration_id": connector["integration_id"]} for event in batch.events]
+    points, discarded = valid_points(batch.points)
+    if discarded:
+        # An invalid point never breaks the Sync: it is dropped and counted in the Batch meta.
+        batch = replace(batch, meta={**batch.meta, "points_discarded": discarded})
+        logger.warning(
+            "connector %s: %d invalid metric points discarded", connector["id"], discarded
+        )
     async with engine.begin() as connection:
         await platform_role(connection)
         batch_id = await connection.scalar(
@@ -130,6 +139,100 @@ async def store_batch(
             ),
             {"n": len(events), "cp": json.dumps(batch.checkpoint), "s": sync_id},
         )
+        # The metric points go straight to `soren.service_metrics`, in the same transaction and
+        # without the `ingestion.raw` queue (no free text to sanitize). The upsert makes a
+        # re-read of an already stored window idempotent.
+        for point in points:
+            await connection.execute(
+                text(METRIC_UPSERT),
+                {
+                    "t": connector["tenant_id"],
+                    "i": connector["integration_id"],
+                    "c": connector["id"],
+                    "app_type": point["app_type"],
+                    "service": point["service"],
+                    "bucket_start": point["bucket_start"],
+                    "bucket_seconds": point["bucket_seconds"],
+                    "source": point["source"],
+                    **{name: point.get(name) for name in METRIC_COLUMNS},
+                },
+            )
+
+
+# A metric point (delivery 4): one aggregate per service and window for
+# `soren.service_metrics`, whose migration belongs to the Supabase repository. The worker
+# fills `tenant_id` and `integration_id` itself; `collected_at` is the database's default.
+APP_TYPES = frozenset({"cloud_run", "cloud_functions", "gke", "apigee", "pubsub", "other"})
+METRIC_SOURCES = frozenset({"logging", "monitoring"})
+BUCKET_SECONDS = frozenset({60, 300, 900, 3600})
+METRIC_COLUMNS = (
+    "request_count",
+    "error_count",
+    "timeout_count",
+    "latency_p50_ms",
+    "latency_p95_ms",
+    "undelivered_messages",
+    "oldest_unacked_seconds",
+)
+FILLED_COLUMNS = frozenset({"tenant_id", "integration_id", "connector_id", "collected_at"})
+POINT_COLUMNS = frozenset({"app_type", "service", "bucket_start", "bucket_seconds", "source"})
+POINT_COLUMNS |= set(METRIC_COLUMNS)
+# The key matches the unique constraint of the table, so re-reading an already stored window
+# is an idempotent upsert.
+METRIC_UPSERT = (
+    "insert into soren.service_metrics"
+    " (tenant_id, integration_id, connector_id, app_type, service, bucket_start,"
+    " bucket_seconds, source, request_count, error_count, timeout_count, latency_p50_ms,"
+    " latency_p95_ms, undelivered_messages, oldest_unacked_seconds, collected_at)"
+    " values (cast(:t as uuid), cast(:i as uuid), cast(:c as uuid), :app_type, :service,"
+    " cast(:bucket_start as timestamptz), :bucket_seconds, :source, :request_count,"
+    " :error_count, :timeout_count, :latency_p50_ms, :latency_p95_ms, :undelivered_messages,"
+    " :oldest_unacked_seconds, now())"
+    " on conflict (connector_id, app_type, service, bucket_start, bucket_seconds, source)"
+    " do update set request_count = excluded.request_count,"
+    " error_count = excluded.error_count, timeout_count = excluded.timeout_count,"
+    " latency_p50_ms = excluded.latency_p50_ms, latency_p95_ms = excluded.latency_p95_ms,"
+    " undelivered_messages = excluded.undelivered_messages,"
+    " oldest_unacked_seconds = excluded.oldest_unacked_seconds, collected_at = now()"
+)
+
+
+def valid_point(point: Any) -> dict[str, Any] | None:
+    """A metric point ready to be stored, or None when it is invalid. An invalid point is
+    discarded and counted in the Batch meta, never fatal to the Sync."""
+    if not isinstance(point, dict):
+        return None
+    if set(point) - POINT_COLUMNS - FILLED_COLUMNS:
+        return None
+    if point.get("app_type") not in APP_TYPES or point.get("source") not in METRIC_SOURCES:
+        return None
+    service = point.get("service")
+    if not isinstance(service, str) or not SERVICE.match(service):
+        return None
+    seconds = point.get("bucket_seconds")
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in BUCKET_SECONDS:
+        return None
+    try:
+        start = datetime.fromisoformat(str(point.get("bucket_start")))
+    except ValueError:
+        return None
+    if start.tzinfo is None:
+        return None
+    clean = {key: value for key, value in point.items() if key not in FILLED_COLUMNS}
+    for name in METRIC_COLUMNS:
+        value = clean.get(name)
+        if value is None:
+            continue
+        # `bool` is an `int` in Python: a `True` request_count is not a count.
+        if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
+            return None
+    return clean
+
+
+def valid_points(points: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """The valid points and how many were discarded."""
+    keep = [point for point in map(valid_point, points) if point is not None]
+    return keep, len(points) - len(keep)
 
 
 def next_status(result: SyncResult, failures: int) -> tuple[str, int]:
