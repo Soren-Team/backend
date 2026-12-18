@@ -54,12 +54,16 @@ class Rule:
 
 @dataclass(frozen=True)
 class Notice:
-    """O que notificar: assunto (base da deduplicação), mensagem e se fura o silêncio."""
+    """O que notificar: assunto (base da deduplicação), mensagem e se fura o silêncio. O
+    `alias` (RF15) é um segundo assunto que conta como já enviado: o aviso do Incidente de
+    sinal `SIGNAL_ERRORS` carrega o assunto do `error_rate` da Integração, para não repetir
+    no mesmo canal o que a varredura acabou de avisar."""
 
     subject: str
     message: Message
     critical: bool = False
     once: bool = False
+    alias: str | None = None
 
 
 async def rules_of(connection: AsyncConnection, tenant: str, kind: str) -> list[Rule]:
@@ -96,14 +100,14 @@ async def lock(connection: AsyncConnection, rule: Rule, notice: Notice) -> None:
 
 
 async def busy(connection: AsyncConnection, rule: Rule, notice: Notice, channel: str) -> bool:
-    """O canal já recebeu (ou está recebendo) este assunto: enviado há menos de 15 min,
-    reservado há menos de 2 min (o worker pode ter caído no meio) ou falhou há menos de 5 min
-    (espera antes de tentar de novo um canal quebrado). Por canal, não por Regra: duas Regras no
-    mesmo canal não duplicam."""
+    """O canal já recebeu (ou está recebendo) este assunto, ou o `alias` dele (RF15): enviado
+    há menos de 15 min, reservado há menos de 2 min (o worker pode ter caído no meio) ou
+    falhou há menos de 5 min (espera antes de tentar de novo um canal quebrado). Por canal,
+    não por Regra: duas Regras no mesmo canal não duplicam."""
     found = await connection.scalar(
         text(
             "select 1 from soren.notification_deliveries where tenant_id = cast(:t as uuid)"
-            " and subject = :s and channel_id = cast(:c as uuid) and ("
+            " and subject in (:s, :a) and channel_id = cast(:c as uuid) and ("
             " (status = 'sent' and (:once or created_at > now() - make_interval(secs => :w)))"
             " or (status = 'pending' and created_at > now() - interval '2 minutes')"
             " or (status = 'failed' and created_at > now() - interval '5 minutes')) limit 1"
@@ -111,6 +115,8 @@ async def busy(connection: AsyncConnection, rule: Rule, notice: Notice, channel:
         {
             "t": rule.tenant_id,
             "s": notice.subject,
+            # Sem alias, `:a` é None: `subject in (:s, null)` nunca casa a segunda posição.
+            "a": notice.alias,
             "c": channel,
             "once": notice.once,
             "w": REPEAT.total_seconds(),
@@ -302,7 +308,7 @@ async def incident_facts(connection: AsyncConnection, incident: str) -> Incident
         await connection.execute(
             text(
                 "select i.id::text, i.number, i.title, i.severity, g.environment,"
-                " g.id::text as integration_id, g.name from soren.incidents i"
+                " g.id::text as integration_id, g.name, i.category from soren.incidents i"
                 " join soren.integrations g on g.tenant_id = i.tenant_id"
                 " and g.id = i.integration_id where i.id = cast(:i as uuid)"
                 " and i.status in ('open', 'investigating')"
@@ -337,10 +343,18 @@ async def evaluate(
                         (
                             rule,
                             # A severidade no assunto: escalar para crítico notifica de novo.
+                            # O incidente de sinal de erros leva o assunto do `error_rate`
+                            # como alias (RF15): o canal que a varredura acabou de avisar não
+                            # recebe a repetição.
                             Notice(
                                 f"incident:{facts.id}:{facts.severity}",
                                 message_for_incident(facts, app_url(), event),
                                 critical=facts.severity == "critical",
+                                alias=(
+                                    f"error_rate:{facts.integration_id}"
+                                    if facts.category == "SIGNAL_ERRORS"
+                                    else None
+                                ),
                             ),
                         )
                     )
@@ -419,6 +433,9 @@ async def scan(engine: AsyncEngine, senders: Senders, now: datetime | None = Non
 
 
 async def error_rate(connection: AsyncConnection, rule: Rule) -> list[tuple[Rule, Notice]]:
+    """A taxa de erro da varredura. Uma Integração com incidente de sinal `SIGNAL_ERRORS`
+    aberto fica de fora (RF14): o incidente já avisa pelas regras `incident`, e a varredura
+    repetiria o mesmo assunto a cada 15 min."""
     found = await connection.execute(
         text(
             "select g.id::text, g.name, count(*) as total,"
@@ -428,6 +445,9 @@ async def error_rate(connection: AsyncConnection, rule: Rule) -> list[tuple[Rule
             " where x.tenant_id = cast(:t as uuid) and x.merged_into is null"
             " and x.first_event_at > now() - make_interval(mins => :m)"
             " and (cardinality(cast(:i as uuid[])) = 0 or g.id = any(cast(:i as uuid[])))"
+            " and not exists (select 1 from soren.incidents e"
+            "  where e.tenant_id = g.tenant_id and e.integration_id = g.id"
+            "  and e.category = 'SIGNAL_ERRORS' and e.status in ('open', 'investigating'))"
             " group by g.id, g.name"
         ),
         {
