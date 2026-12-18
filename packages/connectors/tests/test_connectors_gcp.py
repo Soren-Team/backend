@@ -387,3 +387,119 @@ def test_endpoints_do_e2e_e_padrao_do_google() -> None:
         }
     )
     assert local.logging == "http://127.0.0.1:8095/v2/entries:list"
+
+
+# E2: duration and app type land in the event attributes. Fixtures below are synthetic, in the
+# Cloud Logging documentation format. Not tested against real GCP.
+
+
+def entry(**fields: Any) -> dict[str, Any]:
+    from soren_connectors.gcp.mapping import to_event
+
+    return to_event({"timestamp": "2026-11-02T14:05:00Z", **fields})
+
+
+def test_latency_becomes_duration_ms_and_resource_type_becomes_app_type() -> None:
+    event = entry(
+        resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
+        httpRequest={"status": 200, "latency": "12.345678901s"},
+    )
+    assert event["attributes"]["duration_ms"] == 12346
+    assert event["attributes"]["app_type"] == "cloud_run"
+    assert isinstance(event["attributes"]["duration_ms"], int)
+
+
+@pytest.mark.parametrize(
+    "latency",
+    [None, "abc", "12", "12.345678901", "-1.5s", "1e3s", ""],
+)
+def test_latency_absent_invalid_or_negative_omits_the_attribute(latency: Any) -> None:
+    fields: dict[str, Any] = {"resource": {"type": "cloud_run_revision"}}
+    if latency is not None:
+        fields["httpRequest"] = {"status": 200, "latency": latency}
+    event = entry(**fields)
+    assert "duration_ms" not in (event.get("attributes") or {})
+    # The event is never discarded for a bad duration.
+    assert event["severity"] == "INFO"
+
+
+def test_zero_latency_is_zero_milliseconds() -> None:
+    event = entry(
+        resource={"type": "cloud_run_revision"},
+        httpRequest={"status": 200, "latency": "0s"},
+    )
+    assert event["attributes"]["duration_ms"] == 0
+
+
+@pytest.mark.parametrize(
+    ("resource_type", "expected"),
+    [
+        ("cloud_run_revision", "cloud_run"),
+        ("cloud_function", "cloud_functions"),
+        ("k8s_container", "gke"),
+        ("pubsub_subscription", "pubsub"),
+        ("pubsub_topic", "pubsub"),
+        ("apigee.googleapis.com/Environment", "apigee"),
+        ("compute.googleapis.com/Instance", "other"),
+    ],
+)
+def test_app_type_from_resource_type(resource_type: str, expected: str) -> None:
+    event = entry(resource={"type": resource_type})
+    assert event["attributes"]["app_type"] == expected
+
+
+def test_payload_cannot_override_the_derived_attributes() -> None:
+    event = entry(
+        resource={"type": "cloud_run_revision"},
+        httpRequest={"status": 200, "latency": "2s"},
+        jsonPayload={"app_type": "payload-type", "duration_ms": 999, "other_field": "value"},
+    )
+    assert event["attributes"]["app_type"] == "cloud_run"
+    assert event["attributes"]["duration_ms"] == 2000
+    assert event["attributes"]["other_field"] == "value"
+
+
+def test_the_64_attribute_ceiling_still_holds_with_the_derived_ones() -> None:
+    payload = {f"campo_{n:02d}": n for n in range(70)}
+    event = entry(
+        resource={"type": "cloud_run_revision"},
+        httpRequest={"status": 200, "latency": "1s"},
+        jsonPayload=payload,
+    )
+    attributes = event["attributes"]
+    assert len(attributes) == 64
+    assert attributes["app_type"] == "cloud_run"
+    assert attributes["duration_ms"] == 1000
+
+
+@pytest.mark.parametrize("severity", ["ERROR", "DEFAULT"])
+@pytest.mark.parametrize("status", [504, 408])
+def test_504_and_408_already_become_timeout(severity: str, status: int) -> None:
+    event = entry(
+        resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
+        httpRequest={"status": status, "latency": "30.001s"},
+        severity=severity,
+        textPayload="pedido enviado ao SAP",
+    )
+    assert event["error"]["category"] == "TIMEOUT"
+    assert event["error"]["http_status"] == status
+
+
+def test_the_cloud_run_timeout_message_maps_to_timeout() -> None:
+    event = entry(
+        resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
+        severity="ERROR",
+        textPayload="The request was aborted: the request reached the maximum request timeout",
+    )
+    assert event["error"]["category"] == "TIMEOUT"
+
+
+def test_an_old_entry_without_http_request_and_resource_stays_the_same() -> None:
+    assert entry(textPayload="a") == {
+        "schema_version": "1.0",
+        "event_id": entry(textPayload="a")["event_id"],
+        "timestamp": "2026-11-02T14:05:00+00:00",
+        "source": {"provider": "gcp", "service": "logging", "resource": "global"},
+        "operation": "desconhecida",
+        "severity": "INFO",
+    }

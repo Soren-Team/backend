@@ -29,6 +29,18 @@ MESSAGE_CATEGORIES = [
 ]
 NANOS = re.compile(r"(\.\d{6})\d+")
 ATTRIBUTE = re.compile(r"[^a-z0-9_]+")
+# A Google duration (`httpRequest.latency`) is a string like "12.345678901s": seconds with up
+# to 9 fractional digits and a trailing "s".
+DURATION = re.compile(r"^-?\d+(?:\.\d+)?s$")
+# Log `resource.type` -> event `app_type`. Cloud Functions gen 2 runs on Cloud Run and shows up
+# in the logs as `cloud_run_revision`; telling the generations apart is out of scope here.
+APP_TYPES = {
+    "cloud_run_revision": "cloud_run",
+    "cloud_function": "cloud_functions",
+    "k8s_container": "gke",
+    "pubsub_subscription": "pubsub",
+    "pubsub_topic": "pubsub",
+}
 
 
 def origin_id(entry: Mapping[str, Any]) -> str:
@@ -59,8 +71,34 @@ def attribute_name(key: str) -> str | None:
     return name if name and name[0].isalpha() else None
 
 
-def attributes(*sources: Mapping[str, Any]) -> dict[str, Any]:
-    flat: dict[str, Any] = {}
+def duration_ms(value: Any) -> int | None:
+    """`httpRequest.latency` (a Google duration like "12.345678901s") rounded to the nearest
+    millisecond. Absent, invalid or negative: None, and the attribute is omitted."""
+    if not isinstance(value, str) or not DURATION.match(value):
+        return None
+    seconds = float(value[:-1])
+    if seconds < 0:
+        return None
+    return round(seconds * 1000)
+
+
+def app_type(resource_type: Any) -> str | None:
+    """The app type from the log `resource.type`: a mapped table value, `apigee` for any
+    `apigee.googleapis.com/...` resource, `other` for anything else, and None when the entry
+    has no resource type at all."""
+    if not isinstance(resource_type, str) or not resource_type:
+        return None
+    if resource_type.startswith("apigee.googleapis.com/"):
+        return "apigee"
+    return APP_TYPES.get(resource_type, "other")
+
+
+def attributes(
+    *sources: Mapping[str, Any], keep: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Flat attributes out of the sources. `keep` is written first and wins: a payload key with
+    the same name never overrides it, and the 64-attribute ceiling still holds for the total."""
+    flat: dict[str, Any] = dict(keep or {})
     for source in sources:
         for key, value in source.items():
             name = attribute_name(str(key))
@@ -127,7 +165,16 @@ def to_event(entry: Mapping[str, Any]) -> dict[str, Any]:
             error["message"] = str(message)[:8192]
         event["error"] = error
     used = {"message", "operation", "execution_id"}
-    extra = attributes({k: v for k, v in payload.items() if k not in used}, labels)
+    # Derived attributes first: they describe where the entry came from, so a payload field
+    # with the same name cannot shadow them.
+    keep: dict[str, Any] = {}
+    kind = app_type(resource.get("type"))
+    if kind is not None:
+        keep["app_type"] = kind
+    latency = duration_ms(http.get("latency"))
+    if latency is not None:
+        keep["duration_ms"] = latency
+    extra = attributes({k: v for k, v in payload.items() if k not in used}, labels, keep=keep)
     extra.pop("execution_id", None)
     if extra:
         event["attributes"] = extra
