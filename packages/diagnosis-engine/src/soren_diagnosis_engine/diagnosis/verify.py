@@ -17,9 +17,14 @@ from soren_diagnosis_engine.diagnosis.model import (
     KnowledgeItem,
     RecommendationDraft,
     RuleItem,
+    SignalItem,
     Status,
 )
-from soren_diagnosis_engine.diagnosis.rules_only import event_evidence, rule_evidence
+from soren_diagnosis_engine.diagnosis.rules_only import (
+    event_evidence,
+    rule_evidence,
+    signal_evidence,
+)
 from soren_diagnosis_engine.diagnosis.schema import LLMDiagnosis
 
 DISCARD_PENALTY = 0.85
@@ -46,12 +51,16 @@ def verify(
     rules: Sequence[RuleItem],
     knowledge: Sequence[KnowledgeItem],
     enrichment: Sequence[EnrichmentItem] = (),
+    signal: Sequence[SignalItem] = (),
 ) -> DiagnosisDraft:
     notes: list[str] = []
     by_enrichment = {item.id: item for item in enrichment if item.outcome != "failed"}
     by_event = {item.view.id: item for item in events}
     by_rule = {rule.id: rule for rule in rules}
     by_chunk = {chunk.id: chunk for chunk in knowledge}
+    # Só o sinal do próprio Incidente é citável; o de outro Incidente cai fora, como o
+    # Evento alheio.
+    by_signal = {item.id: item for item in signal}
 
     evidence: list[EvidenceDraft] = []
     seen: set[str] = set()
@@ -71,6 +80,9 @@ def verify(
         elif ref in by_enrichment:
             evidence.append(enrichment_evidence(by_enrichment[ref], cited.finding))
             strong = True
+        elif ref in by_signal:
+            evidence.append(signal_evidence(by_signal[ref], cited.finding))
+            strong = True
         elif ref in by_chunk:
             chunk = by_chunk[ref]
             evidence.append(
@@ -87,7 +99,8 @@ def verify(
 
     status: Status = "inconclusive" if output.status == "INCONCLUSIVE" else "published"
     # A Base explica, mas não prova: sem Evento nem Regra do próprio Incidente, é inconclusivo.
-    own = any(item.kind in ("event", "rule_match") for item in evidence)
+    # O sinal do próprio Incidente é dado próprio: ele prova o que foi medido.
+    own = any(item.kind in ("event", "rule_match", "signal") for item in evidence)
     if not evidence:
         status = "inconclusive"
         notes.append("Nenhuma Evidência citada pelo modelo pertence ao Incidente.")

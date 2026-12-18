@@ -26,7 +26,7 @@ from soren_diagnosis_engine.diagnosis import (
     Stage,
 )
 from soren_diagnosis_engine.diagnosis.engine import Routing
-from soren_diagnosis_engine.diagnosis.model import Mode
+from soren_diagnosis_engine.diagnosis.model import Mode, SignalItem, SignalPeer
 from soren_diagnosis_engine.llm.base import LLMProvider, LLMUnavailableError
 from soren_diagnosis_engine.llm.client import GuardedLLM
 from soren_diagnosis_engine.llm.local import LocalProvider
@@ -37,7 +37,7 @@ from soren_diagnosis_engine.rules.catalog import RULES, RULESET_VERSION
 from soren_knowledge.store import previous_models, search
 from soren_knowledge.vectors import query_vectors
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from soren_diagnosis_worker.local_ai import local_provider
 
@@ -372,6 +372,54 @@ class DbLoader:
             for row in rows
         ]
 
+    async def signal(self) -> Sequence[SignalItem]:
+        """O retrato do sinal do Incidente (`soren.incident_signals`); vazio num Incidente de
+        Execuções. A tabela chega com a entrega 6 (Supabase #197); sem ela, vazio."""
+        if not await _table_exists(self.engine, "incident_signals"):
+            return []
+        rows = await self._rows(
+            "select id::text, signal_kind, app_type, service, threshold::float,"
+            " unit, window_minutes, observed::float, peak::float, first_breach_at,"
+            " last_breach_at, series from soren.incident_signals"
+            " where incident_id = cast(:i as uuid)"
+        )
+        return [
+            SignalItem(
+                id=row.id,
+                kind=row.signal_kind,
+                service=row.service,
+                app_type=row.app_type,
+                threshold=row.threshold,
+                unit=row.unit,
+                window_minutes=row.window_minutes,
+                observed=row.observed,
+                peak=row.peak,
+                first_breach_at=row.first_breach_at,
+                last_breach_at=row.last_breach_at,
+                series=tuple(row.series or ()),
+            )
+            for row in rows
+        ]
+
+    async def signal_others(self) -> Sequence[SignalPeer]:
+        """Até 5 outros Incidentes de sinal abertos da mesma Integração (contexto do prompt,
+        sem `ref` citável)."""
+        if not await _table_exists(self.engine, "incident_signals"):
+            return []
+        rows = await self._rows(
+            "select i.category, s.service, i.severity from soren.incidents i"
+            " join soren.incident_signals s on s.tenant_id = i.tenant_id"
+            " and s.incident_id = i.id"
+            " where i.integration_id = (select integration_id from soren.incidents"
+            "  where id = cast(:i as uuid))"
+            " and i.status in ('open', 'investigating') and i.id <> cast(:i as uuid)"
+            " order by i.severity desc, s.service limit 5"
+        )
+        return [
+            SignalPeer(category=row.category, service=row.service, severity=row.severity)
+            for row in rows
+        ]
+
     async def knowledge(self, query: str) -> Sequence[KnowledgeItem]:
         # Embedding fora da transação; a busca, com a claim do tenant (o RAG não cruza tenants).
         # Sem embedding (provedor fora), a busca segue só pelo texto, como na API. Perfil de IA
@@ -555,6 +603,7 @@ def _evidence_row(diagnosis: Any, rank: int, item: Any) -> dict[str, Any]:
         "global_chunk": "global_chunk_id",
         "rule_match": "rule_match_id",
         "enrichment": "enrichment_id",
+        "signal": "signal_id",
     }
     row: dict[str, Any] = {
         "t": diagnosis.tenant_id,
@@ -566,6 +615,7 @@ def _evidence_row(diagnosis: Any, rank: int, item: Any) -> dict[str, Any]:
         "global_chunk_id": None,
         "rule_match_id": None,
         "enrichment_id": None,
+        "signal_id": None,
         "ts": item.event_timestamp,
         "label": item.label,
         "finding": item.finding,
@@ -602,10 +652,11 @@ async def publish(engine: AsyncEngine, diagnosis: Any, draft: DiagnosisDraft) ->
                 text(
                     "insert into soren.diagnosis_evidence (tenant_id, diagnosis_id, rank, kind,"
                     " event_id, event_timestamp, chunk_id, global_chunk_id, rule_match_id,"
-                    " enrichment_id, label, finding) values (cast(:t as uuid), cast(:d as uuid),"
-                    " :r, :k, cast(:event_id as uuid), :ts, cast(:chunk_id as uuid),"
+                    " enrichment_id, signal_id, label, finding)"
+                    " values (cast(:t as uuid), cast(:d as uuid), :r, :k,"
+                    " cast(:event_id as uuid), :ts, cast(:chunk_id as uuid),"
                     " cast(:global_chunk_id as uuid), cast(:rule_match_id as uuid),"
-                    " cast(:enrichment_id as uuid), :label, :finding)"
+                    " cast(:enrichment_id as uuid), cast(:signal_id as uuid), :label, :finding)"
                 ),
                 [
                     _evidence_row(diagnosis, rank, item)
@@ -750,45 +801,38 @@ async def diagnose(
     return draft.status if published else "ignored"
 
 
-async def has_signal_origin(connection: AsyncConnection) -> bool:
-    """Whether `soren.incidents.origin` exists. The column lands with the delivery-6
-    migration (Supabase #197), which the test base does not apply yet; without the column
-    every incident came from executions, so the signal filter is not needed. This check
-    goes away when the migration reaches the baseline."""
-    found = await connection.scalar(
-        text(
-            "select 1 from information_schema.columns"
-            " where table_schema = 'soren' and table_name = 'incidents'"
-            " and column_name = 'origin'"
+async def _table_exists(engine: AsyncEngine, table: str) -> bool:
+    """Whether a delivery-6 table is in the base yet (Supabase #197); the loader answers
+    empty while it is not. This check goes away when the migration reaches the baseline."""
+    async with engine.begin() as connection:
+        found = await connection.scalar(
+            text(
+                "select 1 from information_schema.tables"
+                " where table_schema = 'soren' and table_name = :t"
+            ),
+            {"t": table},
         )
-    )
     return found is not None
 
 
 async def open_automatic(engine: AsyncEngine, payload: Mapping[str, Any]) -> str | None:
     """`incident.opened`: com o automático ligado e o Incidente crítico, pede um Diagnóstico
-    híbrido. A chave é o próprio Incidente: reentregas não pedem outro. Incidente de sinal
-    (`origin = 'signal'`) fica de fora nesta entrega (RF11): sem o dado de sinal para
-    explicar, um sinal crítico não pode pedir uma chamada paga de IA."""
+    híbrido. A chave é o próprio Incidente: reentregas não pedem outro. Vale para sinal
+    também (o RF11 saiu na entrega 7): o sinal entra como dado não confiável, e o
+    Diagnóstico de sinal não muda a severidade nem o status do Incidente."""
     async with engine.begin() as connection:
         await platform_role(connection)
-        # O filtro de origem só entra com a coluna `origin` no banco (Supabase #197).
-        critical = (
-            text(
-                "select i.id::text, i.tenant_id::text from soren.incidents i"
-                " join soren.tenants t on t.id = i.tenant_id"
-                " where i.id = cast(:i as uuid) and i.severity = 'critical'"
-                " and i.origin <> 'signal' and t.auto_diagnose_critical for update of i"
+        incident = (
+            await connection.execute(
+                text(
+                    "select i.id::text, i.tenant_id::text from soren.incidents i"
+                    " join soren.tenants t on t.id = i.tenant_id"
+                    " where i.id = cast(:i as uuid) and i.severity = 'critical'"
+                    " and t.auto_diagnose_critical for update of i"
+                ),
+                {"i": str(payload["incident_id"])},
             )
-            if await has_signal_origin(connection)
-            else text(
-                "select i.id::text, i.tenant_id::text from soren.incidents i"
-                " join soren.tenants t on t.id = i.tenant_id"
-                " where i.id = cast(:i as uuid) and i.severity = 'critical'"
-                " and t.auto_diagnose_critical for update of i"
-            )
-        )
-        incident = (await connection.execute(critical, {"i": str(payload["incident_id"])})).first()
+        ).first()
         if incident is None:
             return None
         created = await connection.scalar(

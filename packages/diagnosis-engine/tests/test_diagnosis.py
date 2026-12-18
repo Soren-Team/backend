@@ -15,6 +15,8 @@ from soren_diagnosis_engine.diagnosis import (
     IncidentInfo,
     KnowledgeItem,
     RuleItem,
+    SignalItem,
+    SignalPeer,
     Stage,
 )
 from soren_diagnosis_engine.llm.base import LLMTransientError
@@ -59,6 +61,7 @@ class Loader:
         rules: Sequence[RuleItem] = RULES,
         knowledge: Sequence[KnowledgeItem] | Exception = KNOWLEDGE,
         enrichment: Sequence[EnrichmentItem] | Exception = (),
+        signal: Sequence[SignalItem] = (),
     ) -> None:
         self._incident, self._events, self._rules, self._knowledge = (
             incident,
@@ -67,6 +70,7 @@ class Loader:
             knowledge,
         )
         self._enrichment = enrichment
+        self._signal = signal
         self.queries: list[str] = []
 
     async def incident(self) -> IncidentInfo | None:
@@ -82,6 +86,12 @@ class Loader:
         if isinstance(self._enrichment, Exception):
             raise self._enrichment
         return self._enrichment
+
+    async def signal(self) -> Sequence[SignalItem]:
+        return self._signal
+
+    async def signal_others(self) -> Sequence[SignalPeer]:
+        return []
 
     async def knowledge(self, query: str) -> Sequence[KnowledgeItem]:
         self.queries.append(query)

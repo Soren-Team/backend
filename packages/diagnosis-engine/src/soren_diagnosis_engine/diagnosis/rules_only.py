@@ -11,8 +11,10 @@ from soren_diagnosis_engine.diagnosis.model import (
     Mode,
     RecommendationDraft,
     RuleItem,
+    SignalItem,
     Status,
 )
+from soren_diagnosis_engine.incidents import SIGNAL_LABELS
 
 MAX_EVENTS_PER_RULE = 3
 # Heurística (não calibrada): Regra sozinha prova o sintoma, não a causa.
@@ -51,6 +53,55 @@ GENERIC = (
     RecommendationDraft("Confirme no sistema de destino o estado final da operação.", "verify"),
 )
 
+# As recomendações dos incidentes de sinal (entrega 7): tabela fixa do domínio, sempre ações
+# humanas, nenhuma ação automática.
+SIGNAL_RECOMMENDATIONS: dict[str, tuple[RecommendationDraft, ...]] = {
+    "SIGNAL_LATENCY": (
+        RecommendationDraft(
+            "Compare a latência p95 do serviço no Monitoring com o histórico das últimas 24 h.",
+            "investigate",
+        ),
+        RecommendationDraft(
+            "Confira se houve deploy ou mudança de escala no serviço no início da violação.",
+            "investigate",
+        ),
+    ),
+    "SIGNAL_ERRORS": (
+        RecommendationDraft(
+            "Abra a Timeline das Execuções com erro do serviço e agrupe pelo código HTTP.",
+            "investigate",
+        ),
+        RecommendationDraft(
+            "Confirme no sistema de destino se há incidente declarado no período.",
+            "investigate",
+        ),
+    ),
+    "SIGNAL_TIMEOUT": (
+        RecommendationDraft(
+            "Verifique os timeouts e os limites do serviço e do gateway no início da violação.",
+            "investigate",
+        ),
+    ),
+    "SIGNAL_STOPPED": (
+        RecommendationDraft(
+            "Confira no projeto do conector se o serviço existe e está servindo tráfego.",
+            "investigate",
+        ),
+    ),
+    "SIGNAL_VOLUME": (
+        RecommendationDraft(
+            "Compare o volume do período com o histórico e veja se há chamador novo ou removido.",
+            "investigate",
+        ),
+    ),
+    "SIGNAL_BACKLOG": (
+        RecommendationDraft(
+            "Confira o backlog da assinatura do Pub/Sub e o ritmo dos consumidores.",
+            "investigate",
+        ),
+    ),
+}
+
 
 def event_label(item: EventItem) -> str:
     return f"{item.view.operation} · {item.view.severity}"[:300]
@@ -85,6 +136,93 @@ def rule_evidence(rule: RuleItem, finding: str | None = None) -> EvidenceDraft:
         finding=(finding or f"A Regra {rule.rule_code} ({rule.category}) disparou na Execução.")[
             :1000
         ],
+    )
+
+
+def signal_finding(category: str, signal: SignalItem) -> str:
+    """O fato medido, como o `probable_cause` do modo só regras para o sinal. Aceita a
+    categoria do Incidente (`SIGNAL_*`) ou o tipo do sinal (`latency`...)."""
+    kind = category.removeprefix("SIGNAL_").lower()
+    service, window = signal.service, signal.window_minutes
+    if kind == "latency":
+        return (
+            f"p95 de {signal.observed / 1000:g} s contra o limite de"
+            f" {signal.threshold / 1000:g} s por {window} min no serviço {service}."
+        )
+    if kind == "errors":
+        return (
+            f"taxa de erros de {signal.observed:g}% contra o limite de"
+            f" {signal.threshold:g}% por {window} min no serviço {service}."
+        )
+    if kind == "timeout":
+        return (
+            f"{signal.observed:g} estouros (HTTP 504) contra o limite de"
+            f" {signal.threshold:g} por {window} min no serviço {service}."
+        )
+    if kind == "stopped":
+        return f"o serviço {service} está sem chamadas (o limite é {signal.threshold:g} min)."
+    if kind == "volume":
+        return (
+            f"volume de {signal.observed:g} chamadas fora da faixa configurada por"
+            f" {window} min no serviço {service}."
+        )
+    return (
+        f"mensagem do Pub/Sub esperando há {signal.observed / 60:g} min contra o limite de"
+        f" {signal.threshold / 60:g} min no serviço {service}."
+    )
+
+
+def signal_label(signal: SignalItem) -> str:
+    kind = SIGNAL_LABELS.get(f"SIGNAL_{signal.kind.upper()}", signal.kind)
+    return f"{kind} · {signal.service}"[:300]
+
+
+def signal_evidence(signal: SignalItem, finding: str | None = None) -> EvidenceDraft:
+    return EvidenceDraft(
+        kind="signal",
+        ref_id=signal.id,
+        label=signal_label(signal),
+        finding=(finding or signal_finding(signal.kind, signal))[:1000],
+    )
+
+
+def signal_draft(
+    incident: IncidentInfo,
+    signal: SignalItem,
+    *,
+    mode: Mode,
+    status: Status = "published",
+) -> DiagnosisDraft:
+    """O diagnóstico só regras de um Incidente de sinal: classifica com a categoria, aponta o
+    fato medido como causa provável e não aponta Sistema responsável. A IA não muda a
+    severidade nem o status do Incidente — nada aqui toca neles."""
+    finding = signal_finding(incident.category, signal)
+    if not signal.series:
+        # Retrato vazio (a série não chegou): o fato medido fica, mas não sustenta análise.
+        return DiagnosisDraft(
+            status="inconclusive" if status == "published" else status,
+            mode=mode,
+            classification=incident.category,
+            probable_cause=finding,
+            confidence=None,
+            responsible_system=None,
+            requires_human_review=True,
+            evidence=[signal_evidence(signal, finding)],
+            recommendations=list(SIGNAL_RECOMMENDATIONS.get(incident.category, GENERIC)),
+            verification_notes=[
+                "O retrato do sinal está vazio: sem a série, nada sustenta a análise."
+            ],
+        )
+    return DiagnosisDraft(
+        status=status,
+        mode=mode,
+        classification=incident.category,
+        probable_cause=finding,
+        confidence=RULES_CONFIDENCE,
+        responsible_system=None,
+        requires_human_review=True,
+        evidence=[signal_evidence(signal, finding)],
+        recommendations=list(SIGNAL_RECOMMENDATIONS.get(incident.category, GENERIC)),
     )
 
 

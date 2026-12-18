@@ -12,13 +12,21 @@ from soren_diagnosis_engine.diagnosis.model import (
     DiagnosisDraft,
     EventItem,
     IncidentInfo,
+    KnowledgeItem,
     Loader,
     Mode,
     RuleItem,
+    SignalItem,
     Stage,
 )
-from soren_diagnosis_engine.diagnosis.prompt import SYSTEM, instructions, knowledge_query, untrusted
-from soren_diagnosis_engine.diagnosis.rules_only import rules_draft
+from soren_diagnosis_engine.diagnosis.prompt import (
+    SYSTEM,
+    instructions,
+    knowledge_query,
+    signal_instructions,
+    untrusted,
+)
+from soren_diagnosis_engine.diagnosis.rules_only import rules_draft, signal_draft
 from soren_diagnosis_engine.diagnosis.schema import LLMDiagnosis
 from soren_diagnosis_engine.diagnosis.verify import verify
 from soren_diagnosis_engine.llm.base import LLMError, Tier, Usage
@@ -125,13 +133,20 @@ class DiagnosisEngine:
 
         await on_stage("rules")
         rules = list(await loader.rules())
+        # O sinal do Incidente (entrega 7): presente, o Incidente é de métrica e segue o
+        # caminho dele; sem sinal, o fluxo de Execuções não muda.
+        signal = list(await loader.signal())
         notes: list[str] = []
-        if not events:
+        if not events and not signal:
             notes.append("Incidente sem Eventos carregados: Evidências insuficientes.")
 
         if mode == "hybrid" and self.llm is None:
             notes.append(self.without_ai)
             mode = "rules_only"
+        if signal:
+            return await self._run_signal(
+                loader, incident, signal, mode, include_knowledge_base, on_stage, notes
+            )
         if mode == "rules_only":
             await on_stage("verification")
             draft = rules_draft(incident, events, rules, mode="rules_only")
@@ -186,6 +201,59 @@ class DiagnosisEngine:
         draft = verify(result.output, incident, events, rules, knowledge, enrichment)
         draft.verification_notes[:0] = notes
         return self._with_usage(apply_enrichment(draft, enrichment, incident))
+
+    async def _run_signal(
+        self,
+        loader: Loader,
+        incident: IncidentInfo,
+        signal: list[SignalItem],
+        mode: Mode,
+        include_knowledge_base: bool,
+        on_stage: OnStage,
+        notes: list[str],
+    ) -> DiagnosisDraft:
+        """O caminho do Incidente de sinal (entrega 7): o mesmo roteiro das 6 etapas com o
+        sinal como dado não confiável no lugar dos Eventos. A IA não muda a severidade nem o
+        status do Incidente: o rascunho não tem nem campo para isso."""
+        own = signal[0]
+        if mode == "rules_only":
+            await on_stage("verification")
+            draft = signal_draft(incident, own, mode="rules_only")
+            draft.verification_notes[:0] = notes
+            return draft
+        knowledge: list[KnowledgeItem] = []
+        if include_knowledge_base:
+            await on_stage("knowledge")
+            try:
+                knowledge = list(await loader.knowledge(knowledge_query(incident, [])))
+            except LLMError:
+                notes.append("Base de conhecimento indisponível: Diagnóstico sem ela.")
+        await on_stage("llm")
+        assert self.llm is not None  # noqa: S101 - garantido pelo modo acima
+        tier = choose_tier(self.routing, incident, [], [])
+        others = list(await loader.signal_others())
+        try:
+            result = await self.llm.structured(
+                scope=self.scope,
+                system=SYSTEM,
+                instructions=signal_instructions(incident, others),
+                untrusted=untrusted([], [], knowledge, signal=signal),
+                schema=LLMDiagnosis,
+                tier=tier,
+                max_tokens=MAX_TOKENS,
+            )
+        except LLMError:
+            await on_stage("verification")
+            draft = signal_draft(incident, own, mode="rules_only", status="failed_llm")
+            draft.verification_notes[:0] = [
+                *notes,
+                "O modelo de IA falhou: Diagnóstico só com as Regras.",
+            ]
+            return self._with_usage(draft)
+        await on_stage("verification")
+        draft = verify(result.output, incident, [], [], knowledge, signal=signal)
+        draft.verification_notes[:0] = notes
+        return self._with_usage(draft)
 
     def _with_usage(self, draft: DiagnosisDraft) -> DiagnosisDraft:
         billed = [usage for usage in self.usage if not usage.cached]

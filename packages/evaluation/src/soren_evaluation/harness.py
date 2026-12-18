@@ -17,7 +17,7 @@ from soren_diagnosis_engine.diagnosis import (
     RuleItem,
 )
 from soren_diagnosis_engine.diagnosis.engine import Routing
-from soren_diagnosis_engine.diagnosis.model import Mode
+from soren_diagnosis_engine.diagnosis.model import Mode, SignalItem, SignalPeer
 from soren_diagnosis_engine.incidents import LABELS, incident_title, primary
 from soren_diagnosis_engine.llm.base import LLMError
 from soren_diagnosis_engine.llm.client import GuardedLLM
@@ -73,6 +73,13 @@ class CaseLoader:
 
     async def enrichment(self) -> Sequence[EnrichmentItem]:
         # O dataset é de logs: sem consulta ao destino, como um Mapa sem `lookup`.
+        return []
+
+    async def signal(self) -> Sequence[SignalItem]:
+        # O dataset é de logs: sem incidente de sinal.
+        return []
+
+    async def signal_others(self) -> Sequence[SignalPeer]:
         return []
 
     async def knowledge(self, query: str) -> Sequence[KnowledgeItem]:

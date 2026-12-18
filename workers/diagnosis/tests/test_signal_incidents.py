@@ -467,7 +467,7 @@ async def test_an_error_rate_breach_opens_the_errors_signal(
 
 
 @pytest.mark.asyncio
-async def test_automatic_diagnosis_ignores_a_critical_signal_incident(
+async def test_automatic_diagnosis_runs_for_a_critical_signal_incident(
     engine: AsyncEngine, signal_setup: dict[str, str]
 ) -> None:
     from soren_diagnosis_worker.diagnose import open_automatic
@@ -492,12 +492,70 @@ async def test_automatic_diagnosis_ignores_a_critical_signal_incident(
         "update soren.tenants set auto_diagnose_critical = true where id = cast(:t as uuid)",
         t=ids["tenant"],
     )
-    # RF11: a critical signal incident never asks for a paid AI call in this delivery.
+    # The RF11 exception ended in delivery 7: the same rule as the executions incidents -
+    # only critical, only with the option on, one diagnosis per incident. This test never
+    # reaches the LLM: `open_automatic` only creates the row and queues the request.
+    created = await open_automatic(engine, {"incident_id": found.id})
+    assert created is not None
     assert await open_automatic(engine, {"incident_id": found.id}) is None
-    assert (
-        await one(
-            engine,
-            "select count(*) as n from soren.diagnoses where incident_id = cast(:i as uuid)",
-            i=found.id,
+
+
+@pytest.mark.asyncio
+async def test_the_diagnosis_of_a_signal_incident_publishes_the_signal_evidence(
+    engine: AsyncEngine, signal_setup: dict[str, str]
+) -> None:
+    from types import SimpleNamespace
+
+    from soren_diagnosis_engine.diagnosis.rules_only import signal_draft
+    from soren_diagnosis_worker.diagnose import DbLoader, publish
+
+    ids = signal_setup
+    column = await one(
+        engine,
+        "select 1 as ok from information_schema.columns where table_schema = 'soren'"
+        " and table_name = 'diagnosis_evidence' and column_name = 'signal_id'",
+    )
+    if column is None:
+        pytest.skip(
+            "diagnosis_evidence.signal_id not in the test base yet: waiting on Supabase #199"
         )
-    ).n == 0
+    await points(
+        engine,
+        ids,
+        [NOW - timedelta(seconds=300), NOW - timedelta(seconds=600)],
+        latency_p95_ms=2500.0,
+    )
+    await evaluate_signals(engine)
+    found = await incident(engine, ids)
+    diagnosis_id = str(uuid4())
+    await run(
+        engine,
+        "insert into soren.diagnoses (id, tenant_id, incident_id, version, requested_mode, mode,"
+        " processing_key, status) values (:d, :t, :i, 1, 'rules_only', 'rules_only', :k,"
+        " 'running')",
+        d=diagnosis_id,
+        t=ids["tenant"],
+        i=found.id,
+        k=f"teste:{diagnosis_id}",
+    )
+    loader = DbLoader(engine, ids["tenant"], found.id, None)
+    info = await loader.incident()
+    assert info is not None
+    signal = (await loader.signal())[0]
+    assert signal.kind == "latency"
+    assert signal.observed == 2500
+    assert len(signal.series) == 2
+    draft = signal_draft(info, signal, mode="rules_only")
+    assert await publish(engine, SimpleNamespace(tenant_id=ids["tenant"], id=diagnosis_id), draft)
+    row = await one(
+        engine,
+        "select kind, signal_id::text, event_id, chunk_id, rule_match_id from"
+        " soren.diagnosis_evidence where diagnosis_id = cast(:d as uuid)",
+        d=diagnosis_id,
+    )
+    # The guard of the evidence accepts exactly one reference: the signal row alone.
+    assert row.kind == "signal"
+    assert row.signal_id == signal.id
+    assert row.event_id is None
+    assert row.chunk_id is None
+    assert row.rule_match_id is None

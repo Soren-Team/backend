@@ -43,6 +43,16 @@ LABELS = {
     "MASTER_DATA": "Cadastro mestre faltante",
 }
 
+# Os rótulos das categorias de sinal (entrega 6), no mesmo tom do LABELS acima.
+SIGNAL_LABELS = {
+    "SIGNAL_LATENCY": "Lentidão",
+    "SIGNAL_ERRORS": "Erros 5xx",
+    "SIGNAL_TIMEOUT": "Timeout (504)",
+    "SIGNAL_STOPPED": "Serviço parou",
+    "SIGNAL_VOLUME": "Volume de chamadas",
+    "SIGNAL_BACKLOG": "Fila do Pub/Sub",
+}
+
 
 def incident_title(category: str, integration: str) -> str:
-    return f"{LABELS.get(category, category)} · {integration}"[:200]
+    return f"{LABELS.get(category, SIGNAL_LABELS.get(category, category))} · {integration}"[:200]
