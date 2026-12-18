@@ -310,6 +310,7 @@ class IncidentRepository:
                     {"n": target},
                 )
             ).one()
+            signal = await signal_of(connection, target)
         return IncidentDetail.model_validate(
             {
                 **dict(row),
@@ -318,7 +319,7 @@ class IncidentRepository:
                 "history": history,
                 "knowledge_document_id": knowledge.document,
                 "promotable": knowledge.document is None and bool(knowledge.reviewed),
-                "signal": await signal_of(connection, target),
+                "signal": signal,
             }
         )
 
