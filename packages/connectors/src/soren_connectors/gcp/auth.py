@@ -21,6 +21,7 @@ from soren_connectors.base import ConnectorError, Secret
 from soren_connectors.common import is_loopback
 
 SCOPE = "https://www.googleapis.com/auth/logging.read"
+MONITORING_SCOPE = "https://www.googleapis.com/auth/monitoring.read"
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,8 @@ class Endpoints:
 
     oauth: str = "https://oauth2.googleapis.com/token"
     logging: str = "https://logging.googleapis.com/v2/entries:list"
+    # Cloud Monitoring base (v3): the project path is added by the read.
+    monitoring: str = "https://monitoring.googleapis.com/v3"
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] = os.environ) -> "Endpoints":
@@ -41,6 +44,7 @@ class Endpoints:
             for name, variable in (
                 ("oauth", "SOREN_GCP_OAUTH_URL"),
                 ("logging", "SOREN_GCP_LOGGING_URL"),
+                ("monitoring", "SOREN_GCP_MONITORING_URL"),
             )
             if environ.get(variable)
         }
@@ -66,16 +70,17 @@ def principal(secret: Secret) -> str:
 
 
 async def access_token(
-    client: httpx.AsyncClient, secret: Secret, endpoint: str
+    client: httpx.AsyncClient, secret: Secret, endpoint: str, scope: str = SCOPE
 ) -> tuple[str, float]:
-    """(token, segundos de validade)."""
+    """(token, segundos de validade). The Cloud Monitoring connector asks for the monitoring
+    read scope with the same Service Account key."""
     info = service_account(secret)
     now = int(time.time())
     try:
         assertion = jwt.encode(
             {
                 "iss": info["client_email"],
-                "scope": SCOPE,
+                "scope": scope,
                 "aud": endpoint,
                 "iat": now,
                 "exp": now + 3600,

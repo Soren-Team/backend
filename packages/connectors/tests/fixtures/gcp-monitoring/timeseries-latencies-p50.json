@@ -1,0 +1,50 @@
+{
+  "timeSeries": [
+    {
+      "metric": { "type": "run.googleapis.com/request_latencies" },
+      "resource": {
+        "type": "cloud_run_revision",
+        "labels": {
+          "project_id": "acme-integracoes",
+          "service_name": "orders-sync",
+          "revision_name": "orders-sync-00042",
+          "location": "us-central1",
+          "configuration_name": "orders-sync"
+        }
+      },
+      "metricKind": "DELTA",
+      "valueType": "DISTRIBUTION",
+      "points": [
+        {
+          "interval": { "startTime": "2026-12-17T13:55:00Z", "endTime": "2026-12-17T14:00:00Z" },
+          "value": { "doubleValue": 21.0 }
+        },
+        {
+          "interval": { "startTime": "2026-12-17T14:00:00Z", "endTime": "2026-12-17T14:05:00Z" },
+          "value": { "doubleValue": 12.5 }
+        }
+      ]
+    },
+    {
+      "metric": { "type": "run.googleapis.com/request_latencies" },
+      "resource": {
+        "type": "cloud_run_revision",
+        "labels": {
+          "project_id": "acme-integracoes",
+          "service_name": "orders-sync",
+          "revision_name": "orders-sync-00041",
+          "location": "us-central1",
+          "configuration_name": "orders-sync"
+        }
+      },
+      "metricKind": "DELTA",
+      "valueType": "DISTRIBUTION",
+      "points": [
+        {
+          "interval": { "startTime": "2026-12-17T13:55:00Z", "endTime": "2026-12-17T14:00:00Z" },
+          "value": { "doubleValue": 30.5 }
+        }
+      ]
+    }
+  ]
+}
