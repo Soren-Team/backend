@@ -2,7 +2,7 @@
 
 O Conector lê os logs do projeto GCP onde a integração roda e os transforma em Eventos. Ele **só lê**: a Service Account precisa apenas de `roles/logging.viewer`.
 
-1. No GCP do cliente, crie uma Service Account com `roles/logging.viewer` e gere a chave JSON.
+1. In the customer's GCP project, create a Service Account named `soren-reader` (display name `Soren`, key file `soren-reader.json`) with `roles/logging.viewer` and generate the JSON key. A key created before the rename (the `doctor-reader` Service Account) keeps working: Soren reads the identity from the key JSON, not from the name.
 2. No Soren: **Conectores → Adicionar** (Owner ou Admin). O assistente tem quatro passos:
    - **Projeto:** o **ID do projeto** GCP e a **Integração vinculada**;
    - **Credencial:** cole a **Chave JSON da Service Account**; **Testar conexão** confere a chave e o acesso;
