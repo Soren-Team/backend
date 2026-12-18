@@ -256,7 +256,13 @@ async def test_a_bigger_breach_raises_the_severity_and_a_smaller_one_never_lower
     await evaluate_signals(engine)
     found = await incident(engine, ids)
     assert found.severity == "medium"
-    # 3 x the limit: high, and the rise publishes.
+    # 3 x the limit in `hml` stays under the option-B cap: the rise only comes after the
+    # Integration moves to `prd` (the cap is never a downgrade in the other direction).
+    await run(
+        engine,
+        "update soren.integrations set environment = 'prd' where id = cast(:g as uuid)",
+        g=ids["integration"],
+    )
     await points(
         engine,
         ids,
@@ -425,7 +431,8 @@ async def test_settings_turn_a_signal_on_with_its_own_limits(
     assert found.observed == 0
     assert found.threshold == 30
     assert found.unit == "count"
-    assert found.severity == "high"
+    # `hml`: even the `high` base of `stopped` stays under the option-B cap.
+    assert found.severity == "medium"
     assert found.first_breach_at == datetime.fromisoformat((NOW - timedelta(days=2)).isoformat())
 
 
@@ -462,8 +469,37 @@ async def test_an_error_rate_breach_opens_the_errors_signal(
     found = await incident(engine, ids)
     assert found.category == "SIGNAL_ERRORS"
     assert found.rule_code == "SIG-ERRORS"
-    assert found.severity == "high"
+    # `hml`: the option-B cap keeps the errors signal at medium.
+    assert found.severity == "medium"
     assert found.unit == "percent"
+
+
+@pytest.mark.asyncio
+async def test_outside_prd_a_signal_incident_never_reaches_critical_so_no_automatic_ai(
+    engine: AsyncEngine, signal_setup: dict[str, str]
+) -> None:
+    from soren_diagnosis_worker.diagnose import open_automatic
+
+    ids = signal_setup
+    # 25% of errors with 200 calls in the window: magnitude critical in `prd`, capped at
+    # medium in `hml`, so the automatic AI diagnosis never fires there (option B).
+    await points(
+        engine,
+        ids,
+        [NOW - timedelta(seconds=300), NOW - timedelta(seconds=600)],
+        request_count=100,
+        error_count=50,
+    )
+    assert await evaluate_signals(engine) == {"opened": 1}
+    found = await incident(engine, ids)
+    assert found.severity == "medium"
+    await run(
+        engine,
+        "update soren.tenants set auto_diagnose_critical = true where id = cast(:t as uuid)",
+        t=ids["tenant"],
+    )
+    # Never reaches the LLM: there is no critical incident to diagnose.
+    assert await open_automatic(engine, {"incident_id": found.id}) is None
 
 
 @pytest.mark.asyncio

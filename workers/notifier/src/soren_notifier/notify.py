@@ -433,9 +433,12 @@ async def scan(engine: AsyncEngine, senders: Senders, now: datetime | None = Non
 
 
 async def error_rate(connection: AsyncConnection, rule: Rule) -> list[tuple[Rule, Notice]]:
-    """A taxa de erro da varredura. Uma Integração com incidente de sinal `SIGNAL_ERRORS`
-    aberto fica de fora (RF14): o incidente já avisa pelas regras `incident`, e a varredura
-    repetiria o mesmo assunto a cada 15 min."""
+    """The sweep's error rate. In `prd`, an Integration with an open `SIGNAL_ERRORS` signal
+    incident stays out (RF14): the incident already alerts through the `incident` rules,
+    and the sweep would repeat the same subject every 15 min. Outside `prd` the signal
+    incident does not alert under the default rules (option B of 2026-12-18, the
+    severity is capped at medium), so the skip does not apply there and the sweep keeps
+    alerting as before."""
     found = await connection.execute(
         text(
             "select g.id::text, g.name, count(*) as total,"
@@ -445,9 +448,9 @@ async def error_rate(connection: AsyncConnection, rule: Rule) -> list[tuple[Rule
             " where x.tenant_id = cast(:t as uuid) and x.merged_into is null"
             " and x.first_event_at > now() - make_interval(mins => :m)"
             " and (cardinality(cast(:i as uuid[])) = 0 or g.id = any(cast(:i as uuid[])))"
-            " and not exists (select 1 from soren.incidents e"
+            " and (g.environment <> 'prd' or not exists (select 1 from soren.incidents e"
             "  where e.tenant_id = g.tenant_id and e.integration_id = g.id"
-            "  and e.category = 'SIGNAL_ERRORS' and e.status in ('open', 'investigating'))"
+            "  and e.category = 'SIGNAL_ERRORS' and e.status in ('open', 'investigating')))"
             " group by g.id, g.name"
         ),
         {

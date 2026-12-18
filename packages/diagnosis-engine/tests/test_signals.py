@@ -19,6 +19,7 @@ from soren_diagnosis_engine.signals import (
     LATENCY_HIGH_MULTIPLE,
     LATENCY_MINUTES,
     LATENCY_P95_MS,
+    NON_PRODUCTION_CEILING,
     SIGNALS,
     STOPPED_CRITICAL_MULTIPLE,
     STOPPED_MINUTES,
@@ -131,13 +132,15 @@ def test_errors_fire_above_5_percent_and_skip_the_sample_floor() -> None:
 
 
 def test_errors_critical_comes_only_from_magnitude() -> None:
-    assert severity("errors", 25, 5, "dev", sample=ERROR_CRITICAL_CALLS) == "critical"
-    assert severity("errors", 24.9, 5, "dev", sample=ERROR_CRITICAL_CALLS) == "high"
-    assert severity("errors", 25, 5, "dev", sample=ERROR_CRITICAL_CALLS - 1) == "high"
-    # Without the sample the magnitude branch never sees the calls: high.
-    assert severity("errors", 25, 5, "dev") == "high"
-    # A magnitude critical survives production: the environment bump never lowers it.
+    # In prd the magnitude reaches critical; outside prd the option-B cap holds it back
+    # (see test_outside_prd_the_ceiling_is_medium).
     assert severity("errors", 25, 5, "prd", sample=ERROR_CRITICAL_CALLS) == "critical"
+    assert severity("errors", 24.9, 5, "prd", sample=ERROR_CRITICAL_CALLS) == "high"
+    assert severity("errors", 25, 5, "prd", sample=ERROR_CRITICAL_CALLS - 1) == "high"
+    # Without the sample the magnitude branch never sees the calls: high.
+    assert severity("errors", 25, 5, "prd") == "high"
+    # A magnitude critical survives production: the environment bump never lowers it.
+    assert severity("errors", 30, 5, "prd", sample=ERROR_CRITICAL_CALLS) == "critical"
 
 
 def test_timeout_fires_at_three_responses_not_at_two() -> None:
@@ -163,7 +166,8 @@ def test_timeout_fires_at_three_responses_not_at_two() -> None:
 
 
 def test_timeout_goes_high_at_ten_in_the_window() -> None:
-    assert severity("timeout", 10, 3, "hml") == "high"
+    # Outside prd the option-B cap keeps the 10 timeouts at medium.
+    assert severity("timeout", 10, 3, "prd") == "high"
     assert severity("timeout", TIMEOUT_HIGH_COUNT - 1, 3, "dev") == "medium"
     assert severity("timeout", 3, 3, "prd") == "high"
 
@@ -195,10 +199,9 @@ def test_stopped_fires_when_the_window_is_zero_and_the_service_was_alive() -> No
 
 
 def test_stopped_critical_comes_after_four_times_the_minutes() -> None:
-    # 240 min stopped: 8 x the 30 default, critical in any environment (magnitude).
-    assert severity("stopped", STOPPED_CRITICAL_MULTIPLE * 30, 30, "dev") == "critical"
-    assert severity("stopped", STOPPED_CRITICAL_MULTIPLE * 30 - 1, 30, "dev") == "high"
-    assert severity("stopped", 45, 30, "hml") == "high"
+    # 240 min stopped: 8 x the 30 default, critical in prd (magnitude).
+    assert severity("stopped", STOPPED_CRITICAL_MULTIPLE * 30, 30, "prd") == "critical"
+    assert severity("stopped", STOPPED_CRITICAL_MULTIPLE * 30 - 1, 30, "prd") == "high"
     assert severity("stopped", 45, 30, "prd") == "high"
 
 
@@ -290,11 +293,13 @@ def test_window_never_fewer_than_one_bucket() -> None:
 
 
 def test_severity_only_rises_and_prd_caps_the_bump_at_high() -> None:
-    assert severity("latency", 6000, 2000, "hml") == "high"
+    # Outside prd even a magnitude high stays at the ceiling (option B).
+    assert severity("latency", 6000, 2000, "hml") == NON_PRODUCTION_CEILING
     assert severity("latency", 6000, 2000, "prd") == "high"
     assert severity("latency", 100, 2000, "hml") == "medium"
     assert severity("latency", 100, 2000, "prd") == "high"
-    # A previous severity is never undone by an evaluation.
+    # A previous severity is never undone by an evaluation, bump or cap alike: the cap is
+    # applied before `previous`.
     assert severity("latency", 6000, 2000, "hml", previous="critical") == "critical"
     assert severity("latency", 100, 2000, "hml", previous="high") == "high"
     assert severity("latency", 100, 2000, "hml", previous="low") == "medium"
@@ -304,19 +309,48 @@ def test_severity_only_rises_and_prd_caps_the_bump_at_high() -> None:
     assert severity("backlog", 100, 300, "prd") == "high"
 
 
+def test_outside_prd_the_ceiling_is_medium() -> None:
+    # Option B (2026-12-18): every magnitude stays under the cap outside `prd`, in dev,
+    # hml, and any other environment (an unknown one, such as stg, caps too).
+    magnitude = {
+        "errors": (25, 5, ERROR_CRITICAL_CALLS),
+        "stopped": (STOPPED_CRITICAL_MULTIPLE * 30, 30, 0),
+        "timeout": (TIMEOUT_HIGH_COUNT, 3, 0),
+        "latency": (LATENCY_HIGH_MULTIPLE * LATENCY_P95_MS, LATENCY_P95_MS, 0),
+        "volume": (VOLUME_HIGH_MULTIPLE * 100, 100, 0),
+        "backlog": (BACKLOG_CRITICAL_MULTIPLE * 300, 300, 0),
+    }
+    for kind, (observed, threshold, sample) in magnitude.items():
+        for environment in ("dev", "hml", "stg"):
+            if kind == "errors":
+                level = severity(kind, observed, threshold, environment, sample=sample)
+            else:
+                level = severity(kind, observed, threshold, environment, low_limit=100)
+            assert level == NON_PRODUCTION_CEILING, (kind, environment)
+
+
+def test_the_cap_never_downgrades_and_prd_lifts_the_next_evaluation() -> None:
+    # An open incident keeps its severity even when the magnitude would be lower: the
+    # `previous` wins over the ceiling (the cap never downgrades).
+    assert severity("errors", 5.5, 5, "dev", previous="high") == "high"
+    assert severity("latency", 100, 2000, "dev", previous="critical") == "critical"
+    # The Integration moves to prd: the next evaluation climbs past the cap.
+    assert severity("errors", 5.5, 5, "prd", previous="medium") == "high"
+
+
 def test_severity_per_signal_and_environment() -> None:
-    # Errors: high by default, critical only at 25% with 50 calls.
+    # Errors: high by default in prd, critical only at 25% with 50 calls.
     assert severity("errors", 5.5, 5, "prd") == "high"
-    assert severity("errors", 25, 5, "dev", sample=50) == "critical"
+    assert severity("errors", 25, 5, "prd", sample=50) == "critical"
     # Timeout: medium, high at 10, and production lifts medium to high.
-    assert severity("timeout", 3, 3, "dev") == "medium"
-    assert severity("timeout", 10, 3, "dev") == "high"
+    assert severity("timeout", 3, 3, "prd") == "high"
+    assert severity("timeout", 10, 3, "prd") == "high"
     # Volume: medium, high at 3x on either side, and the low side needs its own limit.
     assert severity("volume", 300, 100, "prd") == "high"
     assert severity("volume", 33, 100, "prd", low_limit=100) == "high"
     assert severity("volume", 34, 100, "hml", low_limit=100) == "medium"
     assert severity("volume", 34, 100, "prd", low_limit=100) == "high"
-    # Stopped: high from the start, critical only at 4x the minutes.
+    # Stopped: high from the start in prd, critical only at 4x the minutes.
     assert severity("stopped", 240, 30, "prd") == "critical"
     assert severity("stopped", 10, 30, "prd") == "high"
 
