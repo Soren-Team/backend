@@ -10,6 +10,8 @@ from soren_diagnosis_engine.diagnosis.model import (
     KnowledgeItem,
     Loader,
     RuleItem,
+    SignalItem,
+    SignalPeer,
     Stage,
 )
 
@@ -24,5 +26,7 @@ __all__ = [
     "KnowledgeItem",
     "Loader",
     "RuleItem",
+    "SignalItem",
+    "SignalPeer",
     "Stage",
 ]

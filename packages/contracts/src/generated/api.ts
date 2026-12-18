@@ -2735,7 +2735,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "event" | "raw_log" | "chunk" | "global_chunk" | "rule_match" | "enrichment";
+      kind: "event" | "raw_log" | "chunk" | "global_chunk" | "rule_match" | "enrichment" | "signal";
       /** Ref Id */
       ref_id: string | null;
       /** Event Timestamp */

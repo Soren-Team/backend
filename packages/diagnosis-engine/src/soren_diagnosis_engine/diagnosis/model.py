@@ -1,17 +1,17 @@
 """Dados que entram e saem do motor. O worker carrega o contexto (sempre do tenant do Incidente)
 pelo `Loader`; o motor não toca no banco."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from soren_diagnosis_engine.rules.base import EventView
 
 Stage = Literal["validation", "correlation", "rules", "knowledge", "llm", "verification"]
 Mode = Literal["hybrid", "rules_only"]
 Status = Literal["published", "inconclusive", "failed_llm"]
-EvidenceKind = Literal["event", "chunk", "global_chunk", "rule_match", "enrichment"]
+EvidenceKind = Literal["event", "chunk", "global_chunk", "rule_match", "enrichment", "signal"]
 EnrichmentOutcome = Literal["found", "not_found", "failed"]
 RecommendationKind = Literal["investigate", "fix", "verify"]
 
@@ -75,6 +75,35 @@ class EnrichmentItem:
     checked_at: datetime
 
 
+@dataclass(frozen=True)
+class SignalItem:
+    """O retrato do sinal do Incidente (a linha de `soren.incident_signals`): o que foi medido
+    e a série de agregados que sustenta a análise (até 144 pontos, só números)."""
+
+    id: str
+    kind: str
+    service: str
+    app_type: str
+    threshold: float
+    unit: str
+    window_minutes: int
+    observed: float
+    peak: float
+    first_breach_at: datetime
+    last_breach_at: datetime
+    series: tuple[Mapping[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
+class SignalPeer:
+    """Outro Incidente de sinal aberto da mesma Integração: contexto de impacto relativo no
+    prompt, sem `ref` citável (a IA pode mencionar, não citar)."""
+
+    category: str
+    service: str
+    severity: str
+
+
 class EnrichmentPending(Exception):  # noqa: N818 - não é erro: o Diagnóstico espera a consulta
     """As consultas foram pedidas e ainda não voltaram: o Diagnóstico volta à fila e retoma
     quando o worker de Conectores responder."""
@@ -127,6 +156,15 @@ class Loader(Protocol):
     async def correlation(self) -> Sequence[EventItem]: ...
 
     async def rules(self) -> Sequence[RuleItem]: ...
+
+    async def signal(self) -> Sequence[SignalItem]:
+        """O retrato do sinal do Incidente; vazio num Incidente de Execuções."""
+        ...
+
+    async def signal_others(self) -> Sequence[SignalPeer]:
+        """Até 5 outros Incidentes de sinal abertos da mesma Integração (contexto do prompt,
+        sem `ref` citável)."""
+        ...
 
     async def enrichment(self) -> Sequence[EnrichmentItem]:
         """Consultas da etapa 2; `EnrichmentPending` quando ainda não voltaram."""
