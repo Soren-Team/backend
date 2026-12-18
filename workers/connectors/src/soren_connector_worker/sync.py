@@ -86,8 +86,8 @@ async def claim(engine: AsyncEngine, connector_id: str) -> tuple[Mapping[str, An
 async def store_batch(
     engine: AsyncEngine, connector: Mapping[str, Any], sync_id: str, batch: Batch
 ) -> None:
-    """Lote, mensagem, pontos de métrica e Checkpoint numa transação: depois de uma queda, nada
-    se perde e o que se repetir a deduplicação da ingestão descarta."""
+    """Batch, outbox message, metric points and Checkpoint in one transaction: after a crash,
+    nothing is lost, and the ingest deduplication discards whatever is repeated."""
     events = [{**event, "integration_id": connector["integration_id"]} for event in batch.events]
     points, discarded = valid_points(batch.points)
     if discarded:
