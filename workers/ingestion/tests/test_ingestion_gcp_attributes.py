@@ -13,7 +13,7 @@ INTEGRATION = "00000000-0000-4000-8000-0000000001a1"
 TENANT = "00000000-0000-4000-8000-00000000ac01"
 
 
-def test_duracao_e_tipo_de_app_sobrevivem_a_sanitizacao() -> None:
+def test_duration_and_app_type_survive_sanitization() -> None:
     mapped = to_event(
         {
             "insertId": "a1b2c3",
