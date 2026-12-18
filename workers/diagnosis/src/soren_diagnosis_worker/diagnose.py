@@ -648,20 +648,33 @@ async def publish(engine: AsyncEngine, diagnosis: Any, draft: DiagnosisDraft) ->
                 ],
             )
         if draft.evidence:
+            # A evidência de sinal grava `signal_id`, que chega com o Supabase #199; sem a
+            # coluna (a base de teste ainda não a aplica), o insert sai sem ela e sem
+            # evidência de sinal, como antes da entrega 7. A guarda some quando a migration
+            # alcançar a baseline.
+            signal = await _has_signal_id_column(connection)
+            columns = (
+                "tenant_id, diagnosis_id, rank, kind, event_id, event_timestamp, chunk_id,"
+                " global_chunk_id, rule_match_id, enrichment_id"
+                + (", signal_id" if signal else "")
+                + ", label, finding"
+            )
+            values = (
+                "cast(:t as uuid), cast(:d as uuid), :r, :k, cast(:event_id as uuid), :ts,"
+                " cast(:chunk_id as uuid), cast(:global_chunk_id as uuid),"
+                " cast(:rule_match_id as uuid), cast(:enrichment_id as uuid)"
+                + (", cast(:signal_id as uuid)" if signal else "")
+                + ", :label, :finding"
+            )
+            rows = [
+                _evidence_row(diagnosis, rank, item) for rank, item in enumerate(draft.evidence, 1)
+            ]
+            if not signal:
+                # A coluna ainda não existe: nenhuma evidência pode apontá-la.
+                rows = [row for row in rows if row["k"] != "signal"]
             await connection.execute(
-                text(
-                    "insert into soren.diagnosis_evidence (tenant_id, diagnosis_id, rank, kind,"
-                    " event_id, event_timestamp, chunk_id, global_chunk_id, rule_match_id,"
-                    " enrichment_id, signal_id, label, finding)"
-                    " values (cast(:t as uuid), cast(:d as uuid), :r, :k,"
-                    " cast(:event_id as uuid), :ts, cast(:chunk_id as uuid),"
-                    " cast(:global_chunk_id as uuid), cast(:rule_match_id as uuid),"
-                    " cast(:enrichment_id as uuid), cast(:signal_id as uuid), :label, :finding)"
-                ),
-                [
-                    _evidence_row(diagnosis, rank, item)
-                    for rank, item in enumerate(draft.evidence, 1)
-                ],
+                text(f"insert into soren.diagnosis_evidence ({columns}) values ({values})"),  # noqa: S608
+                rows,
             )
         if draft.recommendations:
             await connection.execute(
@@ -799,6 +812,17 @@ async def diagnose(
         await release(engine, diagnosis)
         raise
     return draft.status if published else "ignored"
+
+
+async def _has_signal_id_column(connection: Any) -> bool:
+    """Se `diagnosis_evidence.signal_id` já está no banco (Supabase #199)."""
+    found = await connection.scalar(
+        text(
+            "select 1 from information_schema.columns where table_schema = 'soren'"
+            " and table_name = 'diagnosis_evidence' and column_name = 'signal_id'"
+        )
+    )
+    return found is not None
 
 
 async def _table_exists(engine: AsyncEngine, table: str) -> bool:

@@ -11173,7 +11173,15 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["event", "raw_log", "chunk", "global_chunk", "rule_match", "enrichment"],
+            "enum": [
+              "event",
+              "raw_log",
+              "chunk",
+              "global_chunk",
+              "rule_match",
+              "enrichment",
+              "signal"
+            ],
             "title": "Kind"
           },
           "ref_id": {
