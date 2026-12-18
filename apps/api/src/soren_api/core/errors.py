@@ -12,29 +12,44 @@ logger = logging.getLogger(__name__)
 
 class ApiError(Exception):
     def __init__(
-        self, status: int, code: str, title: str, headers: dict[str, str] | None = None
+        self,
+        status: int,
+        code: str,
+        title: str,
+        headers: dict[str, str] | None = None,
+        # O nome do campo inválido num 422 de configuração (entrega 8): a tela marca o campo.
+        field: str | None = None,
     ) -> None:
         super().__init__(title)
         self.status = status
         self.code = code
         self.title = title
         self.headers = headers
+        self.field = field
 
 
 def problem(
-    status: int, code: str, title: str, headers: dict[str, str] | None = None
+    status: int,
+    code: str,
+    title: str,
+    headers: dict[str, str] | None = None,
+    field: str | None = None,
 ) -> JSONResponse:
+    content: dict[str, str | int] = {"status": status, "code": code, "title": title}
+    if field is not None:
+        # O 422 de configuração aponta o campo (entrega 8): a tela marca onde está o erro.
+        content["field"] = field
     return JSONResponse(
         status_code=status,
         media_type="application/problem+json",
-        content={"status": status, "code": code, "title": title},
+        content=content,
         headers=headers,
     )
 
 
 async def problem_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)  # noqa: S101
-    return problem(exc.status, exc.code, exc.title, exc.headers)
+    return problem(exc.status, exc.code, exc.title, exc.headers, exc.field)
 
 
 # Sem os detalhes do Pydantic: eles ecoam a entrada, que pode trazer dados pessoais.

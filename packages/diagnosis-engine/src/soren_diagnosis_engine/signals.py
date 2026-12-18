@@ -70,6 +70,17 @@ DEFAULTS: dict[str, dict[str, float]] = {
     "backlog": {"oldest_unacked_seconds": BACKLOG_SECONDS},
 }
 
+# What each signal does without a row in `signal_settings` (section 4.2, "on by default"):
+# the member turns `stopped` and `volume` on per integration; the rest are on.
+DEFAULT_ENABLED: dict[str, bool] = {
+    "latency": True,
+    "errors": True,
+    "timeout": True,
+    "stopped": False,
+    "volume": False,
+    "backlog": True,
+}
+
 
 @dataclass(frozen=True)
 class Breach:

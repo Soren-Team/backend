@@ -62,3 +62,40 @@ class IntegrationChange(BaseModel):
         if any(field in sent and sent[field] is None for field in required):
             raise ValueError("campo obrigatório não pode ser nulo")
         return self
+
+
+# Os limiares por sinal de uma Integração (entrega 8): o que o conector de métricas lê e o
+# que cada sinal tem configurado.
+class SignalConnectorState(BaseModel):
+    id: str
+    status: str
+    last_sync_at: datetime | None
+    # A marca d'água do conector (o `checkpoint.until`): até quando ele já leu.
+    read_until: datetime | None
+    # Lendo agora: ativo com marca d'água de até 15 min (a regra de ouro da seção 4.1).
+    reading: bool
+
+
+class SignalSettingItem(BaseModel):
+    kind: str
+    enabled: bool
+    # Tem linha em `signal_settings` (a Integração já customizou este sinal)?
+    customized: bool
+    # Os parâmetros efetivos: os padrões com o que a Integração sobrescreveu.
+    params: dict[str, float]
+    defaults: dict[str, float]
+
+
+class SignalSettings(BaseModel):
+    connector: SignalConnectorState | None
+    items: list[SignalSettingItem]
+
+
+class SignalSettingChange(BaseModel):
+    """O corpo do PUT de um sinal: liga/desliga e os parâmetros (validados na rota, com o
+    nome do campo no 422)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    params: dict[str, float] = Field(default_factory=dict)

@@ -119,6 +119,9 @@ class DiagnosisRepository:
             )
             if row is None:
                 raise not_found()
+            # A evidência de sinal (entrega 7) traz `signal_id`, que entra no `ref_id`; a
+            # coluna chega com o Supabase #199 e o fallback some quando a migration chegar.
+            signal_id = ", e.signal_id" if await _has_signal_id(connection) else ""
             params = {"d": target}
             hypotheses = await connection.execute(
                 text(
@@ -131,8 +134,9 @@ class DiagnosisRepository:
                 text(
                     # Da Regra, o primeiro Evento que ela apontou, com o instante: o link leva a
                     # consulta do Evento direto à partição dele.
-                    "select e.rank, e.kind, coalesce(e.event_id, e.raw_log_object_id, e.chunk_id,"
-                    " e.global_chunk_id, e.rule_match_id, e.enrichment_id)::text as ref_id,"
+                    "select e.rank, e.kind, coalesce(e.event_id, e.raw_log_object_id, e.chunk_id,"  # noqa: S608
+                    " e.global_chunk_id, e.rule_match_id, e.enrichment_id"
+                    f"{signal_id})::text as ref_id,"
                     " coalesce(e.event_timestamp, me.timestamp) as event_timestamp,"
                     " e.label, e.finding,"
                     " coalesce(e.event_id, m.matched_event_ids[1])::text as event_id,"
@@ -227,6 +231,16 @@ class DiagnosisRepository:
                 text("select soren.set_auto_diagnosis(:e)"), {"e": new.auto_diagnose_critical}
             )
         return new
+
+
+async def _has_signal_id(connection: Any) -> bool:
+    found = await connection.scalar(
+        text(
+            "select 1 from information_schema.columns where table_schema = 'soren'"
+            " and table_name = 'diagnosis_evidence' and column_name = 'signal_id'"
+        )
+    )
+    return found is not None
 
 
 def get_diagnosis_repository() -> DiagnosisRepository:
