@@ -1,0 +1,80 @@
+{
+  "timeSeries": [
+    {
+      "metric": {
+        "type": "run.googleapis.com/request_count",
+        "labels": { "response_code": "200", "response_code_class": "2xx" }
+      },
+      "resource": {
+        "type": "cloud_run_revision",
+        "labels": {
+          "project_id": "acme-integracoes",
+          "service_name": "orders-sync",
+          "revision_name": "orders-sync-00042",
+          "location": "us-central1",
+          "configuration_name": "orders-sync"
+        }
+      },
+      "metricKind": "DELTA",
+      "valueType": "INT64",
+      "points": [
+        {
+          "interval": { "startTime": "2026-12-17T13:55:00Z", "endTime": "2026-12-17T14:00:00Z" },
+          "value": { "int64Value": "100" }
+        },
+        {
+          "interval": { "startTime": "2026-12-17T14:00:00Z", "endTime": "2026-12-17T14:05:00Z" },
+          "value": { "int64Value": "80" }
+        }
+      ]
+    },
+    {
+      "metric": {
+        "type": "run.googleapis.com/request_count",
+        "labels": { "response_code": "504", "response_code_class": "5xx" }
+      },
+      "resource": {
+        "type": "cloud_run_revision",
+        "labels": {
+          "project_id": "acme-integracoes",
+          "service_name": "orders-sync",
+          "revision_name": "orders-sync-00042",
+          "location": "us-central1",
+          "configuration_name": "orders-sync"
+        }
+      },
+      "metricKind": "DELTA",
+      "valueType": "INT64",
+      "points": [
+        {
+          "interval": { "startTime": "2026-12-17T13:55:00Z", "endTime": "2026-12-17T14:00:00Z" },
+          "value": { "int64Value": "2" }
+        }
+      ]
+    },
+    {
+      "metric": {
+        "type": "run.googleapis.com/request_count",
+        "labels": { "response_code": "503", "response_code_class": "5xx" }
+      },
+      "resource": {
+        "type": "cloud_run_revision",
+        "labels": {
+          "project_id": "acme-integracoes",
+          "service_name": "billing-api",
+          "revision_name": "billing-api-00007",
+          "location": "us-central1",
+          "configuration_name": "billing-api"
+        }
+      },
+      "metricKind": "DELTA",
+      "valueType": "INT64",
+      "points": [
+        {
+          "interval": { "startTime": "2026-12-17T14:00:00Z", "endTime": "2026-12-17T14:05:00Z" },
+          "value": { "int64Value": "1" }
+        }
+      ]
+    }
+  ]
+}

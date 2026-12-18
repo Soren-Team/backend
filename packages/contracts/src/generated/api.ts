@@ -3644,7 +3644,7 @@ export interface components {
        * Provider
        * @enum {string}
        */
-      provider: "fake" | "gcp" | "salesforce" | "sap" | "odata";
+      provider: "fake" | "gcp" | "gcp_monitoring" | "salesforce" | "sap" | "odata";
       /** Config */
       config?: {
         [key: string]: unknown;
@@ -3661,7 +3661,7 @@ export interface components {
        * Provider
        * @enum {string}
        */
-      provider: "fake" | "gcp" | "salesforce" | "sap" | "odata";
+      provider: "fake" | "gcp" | "gcp_monitoring" | "salesforce" | "sap" | "odata";
       /** Name */
       name: string;
       /** Config */

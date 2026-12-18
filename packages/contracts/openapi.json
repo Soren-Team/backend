@@ -13738,7 +13738,7 @@
           },
           "provider": {
             "type": "string",
-            "enum": ["fake", "gcp", "salesforce", "sap", "odata"],
+            "enum": ["fake", "gcp", "gcp_monitoring", "salesforce", "sap", "odata"],
             "title": "Provider"
           },
           "config": {
@@ -13762,7 +13762,7 @@
           },
           "provider": {
             "type": "string",
-            "enum": ["fake", "gcp", "salesforce", "sap", "odata"],
+            "enum": ["fake", "gcp", "gcp_monitoring", "salesforce", "sap", "odata"],
             "title": "Provider"
           },
           "name": {
