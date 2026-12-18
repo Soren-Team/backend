@@ -9,7 +9,8 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from soren_connector_worker.schedule import enqueue_due
-from soren_connector_worker.sync import claim, execute, finish, sync_connector
+from soren_connector_worker.sync import claim, execute, finish, store_batch, sync_connector
+from soren_connectors.base import Batch
 from soren_connectors.registry import REGISTRY
 from soren_connectors.runtime import RetryPolicy
 from sqlalchemy import text
@@ -59,6 +60,9 @@ async def tenant(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         t=ids["tenant"],
     )
     yield ids
+    # The delivery-4 table exists only after Hao's migration lands in the submodule.
+    if await table_exists(engine, "service_metrics"):
+        await run(engine, "delete from soren.service_metrics where tenant_id = :t", t=ids["tenant"])
     for table in (
         "usage_records",
         "outbox_messages",
@@ -70,6 +74,25 @@ async def tenant(engine: AsyncEngine) -> AsyncIterator[dict[str, str]]:
         await run(engine, f"delete from soren.{table} where tenant_id = :t", t=ids["tenant"])  # noqa: S608
     await run(engine, "delete from soren.tenants where id = :t", t=ids["tenant"])
     await run(engine, "delete from public.organizations where id = :t", t=ids["tenant"])
+
+
+async def table_exists(engine: AsyncEngine, table: str) -> bool:
+    found = await one(
+        engine,
+        "select 1 as ok from information_schema.tables"
+        " where table_schema = 'soren' and table_name = :n",
+        n=table,
+    )
+    return found is not None
+
+
+@pytest_asyncio.fixture
+async def metrics_table(engine: AsyncEngine) -> AsyncIterator[None]:
+    """The `soren.service_metrics` tests wait for Hao's migration (spec 6.1) to reach the
+    submodule the CI job applies."""
+    if not await table_exists(engine, "service_metrics"):
+        pytest.skip("soren.service_metrics does not exist yet: waiting on the migration")
+    yield
 
 
 async def connector(engine: AsyncEngine, ids: dict[str, str], config: dict[str, Any]) -> str:
@@ -385,3 +408,106 @@ async def queued(engine: AsyncEngine, connector_id: str) -> bool:
         c=connector_id,
     )
     return bool(found["n"])
+
+
+# Delivery 4: metric points recorded into `soren.service_metrics`. The table comes from Hao's
+# migration; until it reaches the submodule, the tests below skip. Not tested against real GCP.
+
+POINT = {
+    "app_type": "cloud_run",
+    "service": "orders-sync",
+    "bucket_start": "2026-12-17T14:00:00+00:00",
+    "bucket_seconds": 300,
+    "source": "monitoring",
+    "request_count": 120,
+    "error_count": 3,
+    "timeout_count": 1,
+    "latency_p50_ms": 12.5,
+    "latency_p95_ms": 480.0,
+}
+
+
+async def connector_row(engine: AsyncEngine, connector_id: str) -> dict[str, Any]:
+    row = await one(
+        engine,
+        "select id::text, tenant_id::text, integration_id::text, config_version"
+        " from soren.connectors where id = cast(:c as uuid)",
+        c=connector_id,
+    )
+    assert row is not None
+    return dict(row)
+
+
+async def stored_points(engine: AsyncEngine, connector_id: str) -> list[dict[str, Any]]:
+    rows = await one(
+        engine,
+        "select count(*) as n,"
+        " min(request_count) as request_count,"
+        " min(latency_p95_ms) as latency_p95_ms,"
+        " min(tenant_id::text) as tenant,"
+        " min(integration_id::text) as integration"
+        " from soren.service_metrics where connector_id = cast(:c as uuid)",
+        c=connector_id,
+    )
+    assert rows is not None
+    return [dict(rows)]
+
+
+@pytest.mark.asyncio
+async def test_a_points_only_batch_stores_metric_rows(
+    engine: AsyncEngine, tenant: dict[str, str], metrics_table: None
+) -> None:
+    connector_id = await connector(engine, tenant, {})
+    row = await connector_row(engine, connector_id)
+    await store_batch(engine, row, str(uuid4()), Batch([], {"page": 1}, points=[dict(POINT)]))
+    (stored,) = await stored_points(engine, connector_id)
+    assert (stored["n"], stored["request_count"], stored["latency_p95_ms"]) == (1, 120, 480.0)
+    assert (stored["tenant"], stored["integration"]) == (row["tenant_id"], row["integration_id"])
+
+
+@pytest.mark.asyncio
+async def test_a_mixed_batch_stores_events_and_points(
+    engine: AsyncEngine, tenant: dict[str, str], metrics_table: None
+) -> None:
+    connector_id = await connector(engine, tenant, {"pages": 1, "points": 2})
+    assert await sync(engine, connector_id) == "succeeded"
+    current = await state(engine, connector_id)
+    assert current["batches"] == 1
+    (stored,) = await stored_points(engine, connector_id)
+    assert stored["n"] == 2
+
+
+@pytest.mark.asyncio
+async def test_an_events_only_batch_stores_no_points(
+    engine: AsyncEngine, tenant: dict[str, str], metrics_table: None
+) -> None:
+    connector_id = await connector(engine, tenant, {"pages": 2})
+    assert await sync(engine, connector_id) == "succeeded"
+    (stored,) = await stored_points(engine, connector_id)
+    assert stored["n"] == 0
+
+
+@pytest.mark.asyncio
+async def test_an_invalid_point_is_discarded_without_breaking_the_sync(
+    engine: AsyncEngine, tenant: dict[str, str], metrics_table: None
+) -> None:
+    connector_id = await connector(engine, tenant, {})
+    row = await connector_row(engine, connector_id)
+    bad = {**POINT, "request_count": -1, "service": "Orders-Sync"}
+    await store_batch(engine, row, str(uuid4()), Batch([], {"page": 1}, points=[dict(POINT), bad]))
+    (stored,) = await stored_points(engine, connector_id)
+    assert stored["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_rerunning_the_same_batch_does_not_duplicate_points(
+    engine: AsyncEngine, tenant: dict[str, str], metrics_table: None
+) -> None:
+    connector_id = await connector(engine, tenant, {})
+    row = await connector_row(engine, connector_id)
+    batch = Batch([], {"page": 1}, points=[dict(POINT)])
+    await store_batch(engine, row, str(uuid4()), batch)
+    again = {**POINT, "request_count": 200}
+    await store_batch(engine, row, str(uuid4()), Batch([], {"page": 1}, points=[again]))
+    (stored,) = await stored_points(engine, connector_id)
+    assert (stored["n"], stored["request_count"]) == (1, 200)

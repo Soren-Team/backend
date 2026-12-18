@@ -53,6 +53,11 @@ class Batch:
     events: list[dict[str, Any]]
     checkpoint: Checkpoint
     meta: dict[str, Any] = field(default_factory=dict)
+    # Metric points for `soren.service_metrics` (delivery 4): one aggregate per service and
+    # time window, in the shape of the table columns. No `tenant_id` (the worker fills it, as
+    # it fills `integration_id`) and no free text: they skip `ingestion.raw` and its
+    # sanitization on purpose.
+    points: list[dict[str, Any]] = field(default_factory=list)
 
 
 class ConnectorError(Exception):
