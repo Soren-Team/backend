@@ -20,7 +20,7 @@ from typing import Any
 
 from soren_db import platform_role
 from soren_diagnosis_engine.rules.base import SEVERITIES
-from soren_diagnosis_engine.signals import COLLECTED, Breach, breach, severity
+from soren_diagnosis_engine.signals import COLLECTED, DEFAULT_ENABLED, Breach, breach, severity
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -42,14 +42,6 @@ CATEGORIES: dict[str, str] = {
     "stopped": "SIGNAL_STOPPED",
     "volume": "SIGNAL_VOLUME",
     "backlog": "SIGNAL_BACKLOG",
-}
-# The member turns `stopped` and `volume` on per integration; the rest are on by default.
-DEFAULT_ENABLED: dict[str, bool] = {
-    "latency": True,
-    "errors": True,
-    "timeout": True,
-    "stopped": False,
-    "volume": False,
 }
 SIGNAL_LABELS: dict[str, str] = {
     "latency": "Lentidão",

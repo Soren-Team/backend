@@ -45,6 +45,8 @@ class IncidentSummary(BaseModel):
     execution_count: int
     assignee_id: str | None
     resolved_at: datetime | None
+    # Como o Incidente nasceu: de Execuções (padrão) ou de um sinal do Monitoring (entrega 6).
+    origin: Literal["executions", "signal"] = "executions"
 
 
 class IncidentPage(BaseModel):
@@ -93,6 +95,35 @@ class Comment(BaseModel):
     created_at: datetime
 
 
+class SignalPoint(BaseModel):
+    """Um ponto da série do sinal: um agregado do serviço num intervalo fechado."""
+
+    bucket_start: datetime
+    bucket_seconds: int
+    request_count: float | None = None
+    error_count: float | None = None
+    timeout_count: float | None = None
+    latency_p50_ms: float | None = None
+    latency_p95_ms: float | None = None
+
+
+class SignalSnapshot(BaseModel):
+    """O retrato do sinal de um Incidente de sinal (entrega 8): o que foi medido e a série
+    (até 144 pontos) que sustenta o gráfico da tela."""
+
+    kind: str
+    app_type: str
+    service: str
+    window_minutes: int
+    threshold: float
+    unit: str
+    observed: float
+    peak: float
+    first_breach_at: datetime
+    last_breach_at: datetime
+    series: list[SignalPoint]
+
+
 class IncidentDetail(IncidentSummary):
     resolution_note: str | None
     executions: list[IncidentExecution]
@@ -101,6 +132,8 @@ class IncidentDetail(IncidentSummary):
     knowledge_document_id: str | None = None
     # Resolvido, com a versão mais nova publicada aceita ou corrigida, e ainda fora da Base.
     promotable: bool = False
+    # Presente só quando `origin = 'signal'`: o sinal que abriu o Incidente, com a série.
+    signal: SignalSnapshot | None = None
 
 
 class IncidentChange(BaseModel):

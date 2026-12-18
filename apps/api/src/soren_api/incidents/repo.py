@@ -23,9 +23,61 @@ from soren_api.incidents.schemas import (
     IncidentSummary,
     NewComment,
     RuleEvidence,
+    SignalPoint,
+    SignalSnapshot,
 )
 
 NUMBER = re.compile(r"^(?:inc-?)?0*(\d{1,9})$", re.IGNORECASE)
+
+
+async def has_origin(connection: Any, table: str, column: str) -> bool:
+    """Se a entrega-6 já está no banco (Supabase #197): a coluna `origin` de `incidents` e a
+    tabela `incident_signals` chegam com ela; sem elas, o Incidente é só de Execuções. Estas
+    consultas ao catálogo saem quando a migration alcançar a baseline."""
+    found = await connection.scalar(
+        text(
+            "select 1 from information_schema.columns"
+            " where table_schema = 'soren' and table_name = :t and column_name = :c"
+        ),
+        {"t": table, "c": column},
+    )
+    return found is not None
+
+
+async def signal_of(connection: Any, target: str) -> SignalSnapshot | None:
+    """O retrato do sinal de um Incidente de sinal; None sem tabela ou sem linha."""
+    if not await has_origin(connection, "incident_signals", "id"):
+        return None
+    row = (
+        (
+            await connection.execute(
+                text(
+                    "select signal_kind, app_type, service, window_minutes, threshold::float,"
+                    " unit, observed::float, peak::float, first_breach_at, last_breach_at, series"
+                    " from soren.incident_signals where incident_id = cast(:n as uuid)"
+                ),
+                {"n": target},
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    series = row["series"] or []
+    return SignalSnapshot(
+        kind=row["signal_kind"],
+        app_type=row["app_type"],
+        service=row["service"],
+        window_minutes=row["window_minutes"],
+        threshold=row["threshold"],
+        unit=row["unit"],
+        observed=row["observed"],
+        peak=row["peak"],
+        first_breach_at=row["first_breach_at"],
+        last_breach_at=row["last_breach_at"],
+        series=[SignalPoint.model_validate(point) for point in series],
+    )
 
 
 def not_found() -> ApiError:
@@ -117,6 +169,7 @@ class IncidentRepository:
         self, claims: Claims, query: IncidentSearch, reference: str | None
     ) -> IncidentPage:
         common, params = filters(query, reference)
+        origin = ""
         listed = list(common)
         if query.status:
             listed.append("n.status = any(cast(:status as text[]))")
@@ -131,12 +184,14 @@ class IncidentRepository:
             params["cursor_id"] = target
         params["limit"] = query.limit + 1
         async with translated_tx(claims, ERRORS) as connection:
+            if await has_origin(connection, "incidents", "origin"):
+                origin = ", n.origin"
             rows = [
                 IncidentSummary.model_validate(dict(row))
                 for row in (
                     await connection.execute(
                         text(
-                            f"select {SUMMARY}{where(listed)}"
+                            f"select {SUMMARY}{origin}{where(listed)}"
                             " order by n.last_seen_at desc, n.id desc limit :limit"
                         ),
                         params,
@@ -170,11 +225,12 @@ class IncidentRepository:
 
     async def detail(self, claims: Claims, target: str) -> IncidentDetail:
         async with translated_tx(claims, ERRORS) as connection:
+            origin = ", n.origin" if await has_origin(connection, "incidents", "origin") else ""
             row: RowMapping | None = (
                 (
                     await connection.execute(
                         text(
-                            f"select {COLUMNS}, n.resolution_note{FROM}"
+                            f"select {COLUMNS}{origin}, n.resolution_note{FROM}"
                             " where n.id = cast(:n as uuid)"
                         ),
                         {"n": target},
@@ -262,6 +318,7 @@ class IncidentRepository:
                 "history": history,
                 "knowledge_document_id": knowledge.document,
                 "promotable": knowledge.document is None and bool(knowledge.reviewed),
+                "signal": await signal_of(connection, target),
             }
         )
 

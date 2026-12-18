@@ -1217,6 +1217,214 @@
         }
       }
     },
+    "/api/v1/integrations/{target}/signal-settings": {
+      "get": {
+        "tags": ["integrations"],
+        "summary": "Get Signal Settings",
+        "operationId": "get_signal_settings_api_v1_integrations__target__signal_settings_get",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/{target}/signal-settings/{kind}": {
+      "put": {
+        "tags": ["integrations"],
+        "summary": "Change Signal Setting",
+        "operationId": "change_signal_setting_api_v1_integrations__target__signal_settings__kind__put",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalSettingChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalSettingItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["integrations"],
+        "summary": "Reset Signal Setting",
+        "operationId": "reset_signal_setting_api_v1_integrations__target__signal_settings__kind__delete",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations/{target}/correlation-mappings": {
       "get": {
         "tags": ["correlation"],
@@ -11173,7 +11381,15 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["event", "raw_log", "chunk", "global_chunk", "rule_match", "enrichment"],
+            "enum": [
+              "event",
+              "raw_log",
+              "chunk",
+              "global_chunk",
+              "rule_match",
+              "enrichment",
+              "signal"
+            ],
             "title": "Kind"
           },
           "ref_id": {
@@ -12173,6 +12389,12 @@
             ],
             "title": "Resolved At"
           },
+          "origin": {
+            "type": "string",
+            "enum": ["executions", "signal"],
+            "title": "Origin",
+            "default": "executions"
+          },
           "resolution_note": {
             "anyOf": [
               {
@@ -12220,6 +12442,16 @@
             "type": "boolean",
             "title": "Promotable",
             "default": false
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -12640,6 +12872,12 @@
               }
             ],
             "title": "Resolved At"
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["executions", "signal"],
+            "title": "Origin",
+            "default": "executions"
           }
         },
         "type": "object",
@@ -15201,6 +15439,267 @@
         "type": "object",
         "required": ["token"],
         "title": "SharedReportRequest"
+      },
+      "SignalConnectorState": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "read_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Until"
+          },
+          "reading": {
+            "type": "boolean",
+            "title": "Reading"
+          }
+        },
+        "type": "object",
+        "required": ["id", "status", "last_sync_at", "read_until", "reading"],
+        "title": "SignalConnectorState"
+      },
+      "SignalPoint": {
+        "properties": {
+          "bucket_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Bucket Start"
+          },
+          "bucket_seconds": {
+            "type": "integer",
+            "title": "Bucket Seconds"
+          },
+          "request_count": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Count"
+          },
+          "error_count": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Count"
+          },
+          "timeout_count": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Count"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          }
+        },
+        "type": "object",
+        "required": ["bucket_start", "bucket_seconds"],
+        "title": "SignalPoint",
+        "description": "Um ponto da série do sinal: um agregado do serviço num intervalo fechado."
+      },
+      "SignalSettingChange": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["enabled"],
+        "title": "SignalSettingChange",
+        "description": "O corpo do PUT de um sinal: liga/desliga e os parâmetros (validados na rota, com o\nnome do campo no 422)."
+      },
+      "SignalSettingItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "customized": {
+            "type": "boolean",
+            "title": "Customized"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Params"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Defaults"
+          }
+        },
+        "type": "object",
+        "required": ["kind", "enabled", "customized", "params", "defaults"],
+        "title": "SignalSettingItem"
+      },
+      "SignalSettings": {
+        "properties": {
+          "connector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalConnectorState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSettingItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": ["connector", "items"],
+        "title": "SignalSettings"
+      },
+      "SignalSnapshot": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "app_type": {
+            "type": "string",
+            "title": "App Type"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "title": "Window Minutes"
+          },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "observed": {
+            "type": "number",
+            "title": "Observed"
+          },
+          "peak": {
+            "type": "number",
+            "title": "Peak"
+          },
+          "first_breach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Breach At"
+          },
+          "last_breach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Breach At"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SignalPoint"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "app_type",
+          "service",
+          "window_minutes",
+          "threshold",
+          "unit",
+          "observed",
+          "peak",
+          "first_breach_at",
+          "last_breach_at",
+          "series"
+        ],
+        "title": "SignalSnapshot",
+        "description": "O retrato do sinal de um Incidente de sinal (entrega 8): o que foi medido e a série\n(até 144 pontos) que sustenta o gráfico da tela."
       },
       "SsoConfigIn": {
         "properties": {
