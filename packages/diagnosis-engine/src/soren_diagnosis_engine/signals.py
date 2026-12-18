@@ -343,6 +343,14 @@ BACKLOG_HIGH_MULTIPLE = 3
 BACKLOG_CRITICAL_MULTIPLE = 12
 
 
+# The member's decision of 2026-12-18 (option B): outside `prd` the level of a signal
+# incident is capped at `medium`, so under the default `incident` rule (alerts from `high`
+# up) a signal incident only alerts in production. It still opens and shows on the
+# screens, and outside `prd` there is never a `critical`: quiet hours are never pierced
+# and no automatic AI diagnosis is requested there.
+NON_PRODUCTION_CEILING: Severity = "medium"
+
+
 def severity(
     kind: str,
     observed: float,
@@ -353,13 +361,16 @@ def severity(
     *,  # The lower limit of `volume`, which the spec signature has no room for; see the PR.
     low_limit: float | None = None,
 ) -> Severity:
-    """The severity of a signal incident (section 5: a proposal, the member has not decided).
+    """The severity of a signal incident (section 5: the member's decision of 2026-12-18).
 
     Only rises automatically, and a manual downgrade is never undone. In `prd` the level
     climbs one step, capped at `high`: `critical` comes only from the magnitude, never from
     "is production", because critical pierces the quiet hours and asks for an AI diagnosis.
-    For `stopped`, `observed` is how long the service has been stopped, counted by the caller
-    from the streak start (the last bucket with calls).
+    Outside `prd` (any environment that is not `prd`, not only dev and hml) the level is
+    capped at `NON_PRODUCTION_CEILING` after the magnitude logic and before `previous` is
+    applied, so an open incident is never downgraded by the cap. For `stopped`, `observed`
+    is how long the service has been stopped, counted by the caller from the streak start
+    (the last bucket with calls).
     """
     base = SEVERITIES.index(BASE[kind])
     level = base
@@ -382,6 +393,10 @@ def severity(
     if environment == "prd" and level < SEVERITIES.index("high"):
         # One level up in production, capped at high; a magnitude critical stays critical.
         level += 1
+    elif environment != "prd" and level > SEVERITIES.index(NON_PRODUCTION_CEILING):
+        # Option B (2026-12-18): outside `prd` even a magnitude critical or high stays at
+        # the ceiling. Applied before `previous`, so an open incident is never downgraded.
+        level = SEVERITIES.index(NON_PRODUCTION_CEILING)
     if previous is not None and previous in SEVERITIES:
         level = max(level, SEVERITIES.index(previous))
     return SEVERITIES[level]

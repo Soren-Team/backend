@@ -1655,6 +1655,43 @@ async def test_the_sweep_skips_the_integration_with_an_open_errors_signal_incide
 
 
 @pytest.mark.asyncio
+async def test_outside_prd_the_sweep_keeps_alerting_with_an_open_errors_signal_incident(
+    engine: AsyncEngine, org: dict[str, str]
+) -> None:
+    if not await signal_ready(engine):
+        pytest.skip("delivery-6 migrations not in the test base yet: waiting on Supabase #197")
+    teams = await channel(engine, org, "teams", webhook="https://acme.webhook.office.com/z")
+    await rule(
+        engine,
+        org,
+        {"type": "error_rate", "threshold_pct": 5, "minutes": 10, "min_executions": 10},
+        [teams],
+    )
+    await run(
+        engine,
+        "update soren.integrations set environment = 'dev' where id = cast(:g as uuid)",
+        g=org["integration"],
+    )
+    for n in range(20):
+        await run(
+            engine,
+            "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
+            " last_event_at) values (:x, :t, :i, :s, :at, :at)",
+            x=str(uuid4()),
+            t=org["tenant"],
+            i=org["integration"],
+            s="failed" if n < 3 else "success",
+            at=datetime.now(UTC) - timedelta(minutes=2),
+        )
+    fake = Fake()
+    # The option-B cap keeps the signal incident silent outside prd, so the RF14 skip does
+    # not apply there: the sweep keeps alerting even with the SIGNAL_ERRORS incident open.
+    await signal_error_incident(engine, org)
+    assert await scan(engine, fake.senders(), NOON) >= 1
+    assert any(kind == "teams" for kind, _, _ in fake.webhooks)
+
+
+@pytest.mark.asyncio
 async def test_the_errors_incident_does_not_repeat_the_channel_error_rate_alerted(
     engine: AsyncEngine, org: dict[str, str]
 ) -> None:

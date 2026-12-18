@@ -53,7 +53,7 @@ fires with no single bucket carrying the run, the streak begins with the window 
 seeds the incident's first breach, and for `stopped` the caller counts how long the service
 has been stopped from it.
 
-## Severity (a proposal; the member has not decided)
+## Severity (the member's decision of 2026-12-18, option B)
 
 | Signal | Base | `high` when | `critical` when |
 |---|---|---|---|
@@ -64,21 +64,32 @@ has been stopped from it.
 | `volume` | medium | above `3 x max`, or below `min / 3` (and above 0) | never |
 | `backlog` | medium | >= `3 x` the limit (15 min) | >= `12 x` (60 min) |
 
-In `prd` the level climbs one step, capped at `high`: `critical` comes only from the
-magnitude, never from "is production", because critical pierces the quiet hours and asks for
-an AI diagnosis (a paid call). The severity only rises automatically, and a manual downgrade
-is never undone.
+Outside `prd` (any environment that is not `prd`, not only dev and hml) the level is capped
+at `NON_PRODUCTION_CEILING` (`medium`), applied after the magnitude logic and before the
+previous severity is taken: the 25% error rate and the 4 x stop still happen, but the label
+stays `medium`, and an open incident is never downgraded by the cap. In `prd` the level
+climbs one step, capped at `high`: `critical` comes only from the magnitude, never from
+"is production", because critical pierces the quiet hours and asks for an AI diagnosis (a
+paid call). The severity only rises automatically, and a manual downgrade is never undone.
 
-**This needs the member's confirmation**: the 25%, 3 x, 4 x, and 50 calls numbers are a
-starting guess, not a measurement.
+**Defaults not calibrated**: the 25%, 3 x, 4 x, and 50 calls numbers are a starting guess,
+not a measurement.
 
 ## Practical effect with the defaults
 
-- **They always alert:** `errors`, and `stopped` (when the member turns it on).
-- **They alert only in `prd`, or when the magnitude is large:** `latency`, `timeout`,
-  `volume`, and `backlog`.
-- In `dev`/`hml`, latency, timeout, and volume show on the screens and nobody is alerted,
-  unless the member writes an alert rule with a `medium` minimum severity.
+- **They alert only in `prd`:** with the default `incident` rule (alerts from `high` up),
+  no signal incident alerts outside `prd` (the cap keeps everything at `medium` or below).
+  The incident still opens and shows on the screens normally. In `prd`, `errors` and
+  `stopped` (when on) are born `high`, and `latency`, `timeout`, `volume`, and `backlog`
+  climb from `medium` to `high`: all alert.
+- **Outside `prd` there is never a `critical` signal incident:** quiet hours are never
+  pierced there and no automatic AI diagnosis is requested (the AI stays available on
+  demand). The real magnitude stays visible on the screens: observed value, peak, series.
+- **A custom rule with a `medium` minimum still receives** outside `prd`, with the capped
+  severity. Accepted consequence: with such a rule in `dev`/`hml`, both the incident and
+  the `error_rate` sweep can alert (RF15 dedups only when the sweep alerted first).
+- **`error_rate` keeps alerting in `dev`/`hml`:** the RF14 skip applies only to `prd`
+  Integrations with an open `SIGNAL_ERRORS` incident; in `prd` it keeps skipping.
 - Worst case time to alert: the sustained window (10 min) + the metric lag (up to 2 min,
   read with 5 min of slack) + the connector read cycle (up to 5 min) + the evaluation cycle
   (up to 5 min), about **25 minutes** after the problem starts. The product never promises

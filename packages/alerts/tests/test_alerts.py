@@ -47,6 +47,26 @@ def test_incidente_critico_em_prd_casa_com_a_regra_do_plantao() -> None:
     assert not incident_matches(other, PRD_CRITICAL, "opened")
 
 
+def test_regra_padrao_nao_casa_incidente_de_sinal_medium_fora_de_prd() -> None:
+    # Option B of 2026-12-18: a signal incident outside `prd` is capped at medium, so the
+    # default incident rule (alerts from high up) does not match it; a custom rule with a
+    # medium minimum does.
+    default_rule = parse_conditions({"type": "incident", "min_severity": "high"})
+    medium_rule = parse_conditions({"type": "incident", "min_severity": "medium"})
+    dev_signal = IncidentFacts(
+        id="inc-2",
+        number=124,
+        title="Erros 5xx · pedidos-sync",
+        severity="medium",
+        environment="dev",
+        integration_id="00000000-0000-4000-8000-0000000001a1",
+        integration_name="Pedidos Salesforce → SAP",
+        category="SIGNAL_ERRORS",
+    )
+    assert not incident_matches(default_rule, dev_signal, "opened")
+    assert incident_matches(medium_rule, dev_signal, "opened")
+
+
 @pytest.mark.parametrize(
     "raw",
     [
