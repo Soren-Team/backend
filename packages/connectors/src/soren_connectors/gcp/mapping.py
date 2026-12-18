@@ -9,6 +9,7 @@ from typing import Any
 
 from soren_connectors.base import stable_uuid7
 from soren_connectors.common import STATUS_CATEGORIES
+from soren_connectors.gcp.app_types import SERVICE_LABELS
 
 SEVERITIES = {
     "DEFAULT": "INFO",
@@ -130,6 +131,14 @@ def to_event(entry: Mapping[str, Any]) -> dict[str, Any]:
     )
     status = http.get("status")
     status = int(status) if isinstance(status, int | str) and str(status).isdigit() else None
+    # The service name comes from the label of the resource type (RF08): each app type names
+    # its service differently. Types without a label keep the old fallback.
+    type_name = resource.get("type")
+    service_label = (
+        SERVICE_LABELS.get(type_name, "service_name")
+        if isinstance(type_name, str)
+        else "service_name"
+    )
 
     event: dict[str, Any] = {
         "schema_version": "1.0",
@@ -137,10 +146,8 @@ def to_event(entry: Mapping[str, Any]) -> dict[str, Any]:
         "timestamp": moment.isoformat(),
         "source": {
             "provider": "gcp",
-            "service": str(
-                resource_labels.get("service_name") or resource.get("type") or "logging"
-            )[:128],
-            "resource": str(resource.get("type") or "global")[:256],
+            "service": str(resource_labels.get(service_label) or type_name or "logging")[:128],
+            "resource": str(type_name or "global")[:256],
         },
         "operation": str(
             payload.get("operation")

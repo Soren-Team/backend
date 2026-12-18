@@ -22,6 +22,7 @@ from soren_connectors.base import (
     Secret,
     TestResult,
 )
+from soren_connectors.gcp.app_types import log_filter
 from soren_connectors.gcp.auth import Endpoints, access_token, principal
 from soren_connectors.gcp.mapping import timestamp, to_event
 
@@ -134,9 +135,7 @@ class GcpLoggingConnector:
         parts = [f'timestamp >= "{rfc3339(start)}"', f'timestamp < "{rfc3339(until)}"']
         services = config.get("services") or []
         if services:
-            names = " OR ".join(f'"{service}"' for service in services)
-            parts.append('resource.type="cloud_run_revision"')
-            parts.append(f"resource.labels.service_name=({names})")
+            parts.extend(log_filter("cloud_run", services))
         if config.get("min_severity", "DEFAULT") != "DEFAULT":
             parts.append(f"severity >= {config['min_severity']}")
         if config.get("filter"):
