@@ -399,7 +399,7 @@ def entry(**fields: Any) -> dict[str, Any]:
     return to_event({"timestamp": "2026-11-02T14:05:00Z", **fields})
 
 
-def test_latency_vira_duration_ms_e_o_tipo_do_recurso_vira_app_type() -> None:
+def test_latency_becomes_duration_ms_and_resource_type_becomes_app_type() -> None:
     event = entry(
         resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
         httpRequest={"status": 200, "latency": "12.345678901s"},
@@ -413,7 +413,7 @@ def test_latency_vira_duration_ms_e_o_tipo_do_recurso_vira_app_type() -> None:
     "latency",
     [None, "abc", "12", "12.345678901", "-1.5s", "1e3s", ""],
 )
-def test_latency_ausente_invalida_ou_negativa_omite_o_atributo(latency: Any) -> None:
+def test_latency_absent_invalid_or_negative_omits_the_attribute(latency: Any) -> None:
     fields: dict[str, Any] = {"resource": {"type": "cloud_run_revision"}}
     if latency is not None:
         fields["httpRequest"] = {"status": 200, "latency": latency}
@@ -423,7 +423,7 @@ def test_latency_ausente_invalida_ou_negativa_omite_o_atributo(latency: Any) -> 
     assert event["severity"] == "INFO"
 
 
-def test_latency_zero_e_zero_milissegundos() -> None:
+def test_zero_latency_is_zero_milliseconds() -> None:
     event = entry(
         resource={"type": "cloud_run_revision"},
         httpRequest={"status": 200, "latency": "0s"},
@@ -443,23 +443,23 @@ def test_latency_zero_e_zero_milissegundos() -> None:
         ("compute.googleapis.com/Instance", "other"),
     ],
 )
-def test_app_type_por_resource_type(resource_type: str, expected: str) -> None:
+def test_app_type_from_resource_type(resource_type: str, expected: str) -> None:
     event = entry(resource={"type": resource_type})
     assert event["attributes"]["app_type"] == expected
 
 
-def test_payload_nao_sobrescreve_os_atributos_derivados() -> None:
+def test_payload_cannot_override_the_derived_attributes() -> None:
     event = entry(
         resource={"type": "cloud_run_revision"},
         httpRequest={"status": 200, "latency": "2s"},
-        jsonPayload={"app_type": "payload-type", "duration_ms": 999, "outro": "campo"},
+        jsonPayload={"app_type": "payload-type", "duration_ms": 999, "other_field": "value"},
     )
     assert event["attributes"]["app_type"] == "cloud_run"
     assert event["attributes"]["duration_ms"] == 2000
-    assert event["attributes"]["outro"] == "campo"
+    assert event["attributes"]["other_field"] == "value"
 
 
-def test_teto_de_64_atributos_continua_valendo_com_os_derivados() -> None:
+def test_the_64_attribute_ceiling_still_holds_with_the_derived_ones() -> None:
     payload = {f"campo_{n:02d}": n for n in range(70)}
     event = entry(
         resource={"type": "cloud_run_revision"},
@@ -474,7 +474,7 @@ def test_teto_de_64_atributos_continua_valendo_com_os_derivados() -> None:
 
 @pytest.mark.parametrize("severity", ["ERROR", "DEFAULT"])
 @pytest.mark.parametrize("status", [504, 408])
-def test_504_e_408_ja_viram_timeout(severity: str, status: int) -> None:
+def test_504_and_408_already_become_timeout(severity: str, status: int) -> None:
     event = entry(
         resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
         httpRequest={"status": status, "latency": "30.001s"},
@@ -485,7 +485,7 @@ def test_504_e_408_ja_viram_timeout(severity: str, status: int) -> None:
     assert event["error"]["http_status"] == status
 
 
-def test_mensagem_de_timeout_do_cloud_run_cai_em_timeout() -> None:
+def test_the_cloud_run_timeout_message_maps_to_timeout() -> None:
     event = entry(
         resource={"type": "cloud_run_revision", "labels": {"service_name": "orders-sync"}},
         severity="ERROR",
@@ -494,7 +494,7 @@ def test_mensagem_de_timeout_do_cloud_run_cai_em_timeout() -> None:
     assert event["error"]["category"] == "TIMEOUT"
 
 
-def test_evento_antigo_sem_http_request_e_sem_recurso_fica_igual() -> None:
+def test_an_old_entry_without_http_request_and_resource_stays_the_same() -> None:
     assert entry(textPayload="a") == {
         "schema_version": "1.0",
         "event_id": entry(textPayload="a")["event_id"],
