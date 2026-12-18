@@ -145,7 +145,7 @@ class GcpMonitoringConnector:
                 await self.sleep(round(wait, 1))
         self.last_request = time.monotonic()
 
-    async def time_series(
+    async def read_time_series(
         self,
         client: httpx.AsyncClient,
         secret: Secret,
@@ -245,7 +245,7 @@ class GcpMonitoringConnector:
                 page = dict(params)
                 if page_token:
                     page["pageToken"] = page_token
-                response = await self.time_series(client, secret, config, page)
+                response = await self.read_time_series(client, secret, config, page)
                 state["calls"] += 1
                 for series in response.get("timeSeries") or []:
                     self.absorb(series, kind, bucket, points)
@@ -326,7 +326,7 @@ class GcpMonitoringConnector:
                 if not preview:
                     params = self.count_params(config, start, until)
                     params["pageSize"] = "1"
-                    await self.time_series(client, secret, config, params)
+                    await self.read_time_series(client, secret, config, params)
                     return TestResult(
                         True,
                         "Connection established: the Service Account reads the project's metrics.",

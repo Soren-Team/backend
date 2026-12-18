@@ -31,7 +31,7 @@ class Endpoints:
 
     oauth: str = "https://oauth2.googleapis.com/token"
     logging: str = "https://logging.googleapis.com/v2/entries:list"
-    # Base do Cloud Monitoring (v3): o caminho do projeto entra na leitura.
+    # Cloud Monitoring base (v3): the project path is added by the read.
     monitoring: str = "https://monitoring.googleapis.com/v3"
 
     @classmethod
