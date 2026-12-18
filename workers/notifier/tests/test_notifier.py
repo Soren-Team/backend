@@ -1573,3 +1573,125 @@ async def test_provedor_saml_nao_fica_orfao_nem_duplicado(
 
     status = await sso_sync(engine, {"connection_id": connection}, httpx.MockTransport(racing))
     assert (status, removed) == ("removed", [f"DELETE {created}"])
+
+
+async def signal_ready(engine: AsyncEngine) -> bool:
+    """The delivery-6 pieces this test needs: the `incidents.origin` column and the seeded
+    `SIG-ERRORS` rule (Supabase #197)."""
+    column = await one_row(
+        engine,
+        "select 1 as ok from information_schema.columns where table_schema = 'soren'"
+        " and table_name = 'incidents' and column_name = 'origin'",
+    )
+    seeded = await one_row(
+        engine,
+        "select 1 as ok from soren.rule_definitions where code = 'SIG-ERRORS' and version = '1'",
+    )
+    return column is not None and seeded is not None
+
+
+async def one_row(engine: AsyncEngine, sql: str, **params: Any) -> Any:
+    async with engine.begin() as connection:
+        return (await connection.execute(text(sql), params)).first()
+
+
+async def signal_error_incident(
+    engine: AsyncEngine, org: dict[str, str], severity: str = "high"
+) -> str:
+    incident_id = str(uuid4())
+    await run(
+        engine,
+        "insert into soren.incidents (id, tenant_id, integration_id, title, category, severity,"
+        " rule_code, rule_version, origin, first_seen_at, last_seen_at)"
+        " values (:i, :t, :g, 'Erros 5xx · pedidos-sync', 'SIGNAL_ERRORS', :s, 'SIG-ERRORS',"
+        " '1', 'signal', now(), now())",
+        i=incident_id,
+        t=org["tenant"],
+        g=org["integration"],
+        s=severity,
+    )
+    return incident_id
+
+
+@pytest.mark.asyncio
+async def test_the_sweep_skips_the_integration_with_an_open_errors_signal_incident(
+    engine: AsyncEngine, org: dict[str, str]
+) -> None:
+    if not await signal_ready(engine):
+        pytest.skip("delivery-6 migrations not in the test base yet: waiting on Supabase #197")
+    teams = await channel(engine, org, "teams", webhook="https://acme.webhook.office.com/x")
+    await rule(
+        engine,
+        org,
+        {"type": "error_rate", "threshold_pct": 5, "minutes": 10, "min_executions": 10},
+        [teams],
+    )
+    for n in range(20):
+        await run(
+            engine,
+            "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
+            " last_event_at) values (:x, :t, :i, :s, :at, :at)",
+            x=str(uuid4()),
+            t=org["tenant"],
+            i=org["integration"],
+            s="failed" if n < 3 else "success",
+            at=datetime.now(UTC) - timedelta(minutes=2),
+        )
+    fake = Fake()
+    # With the SIGNAL_ERRORS incident open, the sweep says nothing (RF14): the incident
+    # already alerts through the `incident` rules.
+    found = await signal_error_incident(engine, org)
+    assert await scan(engine, fake.senders(), NOON) == 0
+    assert fake.webhooks == []
+    # Without the open incident, the same sweep notifies as always.
+    await run(
+        engine,
+        "update soren.incidents set status = 'resolved', resolved_at = now(),"
+        " resolution_note = 'ok' where id = :i",
+        i=found,
+    )
+    assert await scan(engine, fake.senders(), NOON) >= 1
+    assert any(kind == "teams" for kind, _, _ in fake.webhooks)
+
+
+@pytest.mark.asyncio
+async def test_the_errors_incident_does_not_repeat_the_channel_error_rate_alerted(
+    engine: AsyncEngine, org: dict[str, str]
+) -> None:
+    if not await signal_ready(engine):
+        pytest.skip("delivery-6 migrations not in the test base yet: waiting on Supabase #197")
+    teams = await channel(engine, org, "teams", webhook="https://acme.webhook.office.com/y")
+    slack = await channel(engine, org, "slack", webhook="https://hooks.slack.com/services/T/B/y")
+    await rule(
+        engine,
+        org,
+        {"type": "error_rate", "threshold_pct": 5, "minutes": 10, "min_executions": 10},
+        [teams],
+    )
+    await rule(engine, org, {"type": "incident", "min_severity": "high"}, [teams, slack])
+    for n in range(20):
+        await run(
+            engine,
+            "insert into soren.executions (id, tenant_id, integration_id, status, first_event_at,"
+            " last_event_at) values (:x, :t, :i, :s, :at, :at)",
+            x=str(uuid4()),
+            t=org["tenant"],
+            i=org["integration"],
+            s="failed" if n < 3 else "success",
+            at=datetime.now(UTC) - timedelta(minutes=2),
+        )
+    fake = Fake()
+    # The sweep reaches the teams channel first.
+    assert await scan(engine, fake.senders(), NOON) >= 1
+    assert [kind for kind, _, _ in fake.webhooks] == ["teams"]
+    # The SIGNAL_ERRORS incident opens right after: its alias is the error_rate subject, so
+    # the teams channel stays quiet and slack alone is notified (RF15).
+    found = await signal_error_incident(engine, org)
+    payload = {"source": "incident.opened", "incident_id": found}
+    later = NOON + timedelta(minutes=5)
+    assert await evaluate(engine, payload, fake.senders(), later) == 1
+    assert [kind for kind, _, _ in fake.webhooks] == ["teams", "slack"]
+    # The accepted consequence: a severity rise changes the subject and notifies again.
+    await run(engine, "update soren.incidents set severity = 'critical' where id = :i", i=found)
+    assert await evaluate(engine, payload, fake.senders(), later) == 1
+    assert [kind for kind, _, _ in fake.webhooks] == ["teams", "slack", "slack"]

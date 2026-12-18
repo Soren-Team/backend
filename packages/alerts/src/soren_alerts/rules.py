@@ -140,6 +140,9 @@ class IncidentFacts(NamedTuple):
     environment: str
     integration_id: str
     integration_name: str
+    # None for the executions incidents (the only kind before the signal sweep); the
+    # SIGNAL_* category of a signal incident decides the notification alias (RF15).
+    category: str | None = None
 
 
 def incident_matches(rule: Conditions, incident: IncidentFacts, event: str) -> bool:
